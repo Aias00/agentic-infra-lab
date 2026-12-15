@@ -78,3 +78,65 @@ def test_model_proxy_tracks_only_active_turns_and_preserves_missing_metrics():
     asyncio.run(run())
     assert calls == [{"model": "qwen3-4b", "ok": True, "input_tokens": 0,
                       "output_tokens": 0, "total_tokens": 0}]
+
+
+def test_hiroute_uses_mounted_grant_preserving_tools_and_trace(tmp_path):
+    from ail_demo.config import Settings
+    from ail_demo.agent import build_patch
+
+    (tmp_path / "baseURL").write_text("http://localhost:18317/v1/")
+    (tmp_path / "Authorization").write_text("Bearer test-grant")
+    conf = Settings(model="native", model_gateway="hiroute", gateway_url="http://tools")
+    patch = build_patch(conf, "synthetic-trace", model_url="http://relay/session")
+    assert "http://tools/mcp" in str(patch) and "http://relay/session/v1" in str(patch)
+    assert "test-grant" not in str(patch)
+    calls = []
+    tools = [{"type": "function", "function": {"name": "demo_status"}}]
+
+    def upstream(request):
+        assert str(request.url) == "http://localhost:18317/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer test-grant"
+        assert request.headers["traceparent"] == "test-trace"
+        payload = json.loads(request.content)
+        assert "store" not in payload
+        assert payload["stream_options"]["include_usage"] is True
+        assert payload["tools"] == tools and payload["max_completion_tokens"] == 256
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"},
+                              stream=Chunks(b'data: {"choices":[]}\n\n', b'data: [DONE]\n\n'))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            proxy = ModelProxy.for_settings(conf, client, tmp_path)
+            proxy.sessions["session"] = lambda: calls.append
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy.app()),
+                                         base_url="http://relay") as local:
+                path = "/session/v1/chat/completions"
+                assert (await local.post(path, json={"model": "other"})).status_code == 400
+                result = await local.post(path, headers={"Authorization": "Bearer unused", "traceparent": "test-trace"},
+                                          json={"model": "native", "stream": True, "store": False,
+                                                "max_completion_tokens": 256, "tools": tools})
+                assert result.status_code == 200 and b"test-grant" not in result.content
+
+    asyncio.run(run())
+    assert calls == [{"model": "native", "ok": True}]
+
+
+def test_stream_without_done_never_counts_as_complete():
+    calls = []
+
+    def upstream(request):
+        assert json.loads(request.content)["store"] is False
+        return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                              stream=Chunks(b'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            proxy = ModelProxy("http://gateway", client)
+            proxy.sessions["session"] = lambda: calls.append
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy.app()),
+                                         base_url="http://relay") as local:
+                r = await local.post("/session/v1/chat/completions", json={"model": "example", "store": False,
+                                                                           "stream": True})
+                assert b"partial" in r.content
+    asyncio.run(run())
+    assert calls[0]["ok"] is False

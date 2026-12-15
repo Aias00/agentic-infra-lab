@@ -206,20 +206,20 @@ components:
   opensandbox:
     layer: Sandbox Management
     repo: https://github.com/opensandbox-group/OpenSandbox
-    version: "release-1.2.1"
+    version: "release-1.3.1"
     chart:
       # Charts ship in-repo at the release tag; upstream does not publish them to a chart repo.
       git: https://github.com/opensandbox-group/OpenSandbox
-      ref: release-1.2.1
+      ref: release-1.3.1
       path: manifests/charts/opensandbox
-      version: "1.2.1"
+      version: "1.3.1"
     images:
-      - docker.io/opensandbox/execd:release-1.2.1
-      - docker.io/opensandbox/egress:release-1.2.1
-      - docker.io/opensandbox/image-committer:release-1.2.1
+      - docker.io/opensandbox/execd:release-1.3.1
+      - docker.io/opensandbox/egress:release-1.3.1
+      - docker.io/opensandbox/image-committer:release-1.3.1
     python_packages:
-      - "opensandbox==1.2.1"        # SDK
-      - "opensandbox-mcp==1.2.1"    # MCP server (Streamable HTTP), behind Agentgateway; no published image
+      - "opensandbox==1.3.1"        # SDK
+      - "opensandbox-mcp==1.3.1"    # MCP server (Streamable HTTP), behind Agentgateway; no published image
   kagent:
     layer: Agent Control Plane (optional)
     repo: https://github.com/kagent-dev/kagent
@@ -330,12 +330,12 @@ declared_kubernetes_support:
     max: "1.37"
     source: https://github.com/llm-d/llm-d/blob/v1.0.0/docs/infrastructure/gateway/agentgateway.md
   - component: opensandbox
-    min: "1.21"
+    min: "1.22"
     max: "1.34"
-    source: https://github.com/opensandbox-group/OpenSandbox/blob/release-1.2.1/docs/releases/1.2.1.yaml
+    source: https://github.com/opensandbox-group/OpenSandbox/blob/release-1.3.1/docs/releases/1.3.1.yaml
     accepted_gap: >-
       G1, accepted by owner decision on 2026-11-27 (stay on 1.37, test on a real cluster):
-      OpenSandbox 1.2.1 and 1.3.0-rc.3 declare max v1.34, llm-d v1.0.0 needs 1.35+.
+      OpenSandbox 1.3.1 declares max v1.34, llm-d v1.0.0 needs 1.35+.
 
 # Cross-component API checks done against upstream source at the pinned tags.
 source_checks:
@@ -420,6 +420,11 @@ evaluated:
     # dependency: see components.agent-substrate above.
 
 harness:
+  pi:
+    repo: https://github.com/earendil-works/pi
+    version: "0.83.0"  # pi-agent-core and pi-ai, locked in hack/local/pi
+    node: "24.19.0"
+    node_linux_arm64_sha256: "cb0556d78e4b5f6b259d991212402d7bf1be074eca3bff7ba1541b1e2e9131fb"
   deepseek-harness:
     layer: Agent Harness
     repo: https://github.com/deepseek-ai/deepseek-harness

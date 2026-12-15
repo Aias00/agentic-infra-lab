@@ -1,3 +1,5 @@
+import {sandboxBackend, modelGateway, agentHarness} from "./topology-data.mjs";
+
 // Nodes describe the Local profile. Evidence from a run changes only the connection states.
 const width = 1050;
 const cardWidth = 176;
@@ -12,7 +14,7 @@ const states = {
 const browser = {id: "browser", label: "topology.browser", kind: "Client", x: 100, y: 206};
 const gateway = {id: "gateway", name: "inference-gateway", ns: "inference", kind: "Gateway / Service", workload: "Agentgateway proxy Pod", x: 312, y: 206};
 const app = {id: "app", name: "demo-app", ns: "demo", kind: "Service", workload: "Deployment/demo-app", x: 524, y: 206};
-const model = {id: "model", name: "llama.cpp", kind: "macOS", workload: "Qwen3-4B", x: 524, y: 68};
+const model = {id: "model", name: "Model API", kind: "HTTP API", x: 524, y: 68};
 const sandbox = {id: "sandbox", name: "gVisor sandbox", ns: "opensandbox", kind: "Pod"};
 const opensandbox = {id: "opensandbox", name: "opensandbox-server", ns: "opensandbox-system", kind: "Service", workload: "OpenSandbox server Pod"};
 const entry = {from: "browser", to: "gateway", id: "entry", call: "HTTP :8080"};
@@ -98,7 +100,9 @@ function svg(tag, attributes) {
 export function mountTopology(mode, t) {
   const trigger = document.getElementById("topology-open");
   const dialog = document.getElementById("topology");
-  const layout = layouts[mode];
+  const baseLayout = layouts[mode];
+  const layout = {height: baseLayout.height,
+    nodes: baseLayout.nodes.map(node => ({...node})), links: baseLayout.links.map(link => ({...link}))};
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const name = node => node.name ?? t(node.label);
   const type = node => node.ns ? `${node.kind} · ${node.ns}` : node.kind;
@@ -152,6 +156,36 @@ export function mountTopology(mode, t) {
   }
 
   function paint() {
+    const backend = sandboxBackend(evidence.sandbox_backend);
+    const alternate = evidence.sandbox_backend === "agent-sandbox";
+    const modelRoute = modelGateway(evidence.model_gateway, evidence.harness);
+    const harness = agentHarness(evidence.harness);
+    for (const item of layout.nodes) {
+      const original = baseLayout.nodes.find(node => node.id === item.id);
+      Object.assign(item, original);
+      if (item.id === "sandbox") item.ns = backend.namespace;
+      if (item.id === "model" && modelRoute.direct) item.name = modelRoute.name;
+      if (item.id === "opensandbox" && alternate) {
+        Object.assign(item, {name: "SandboxClaim", ns: backend.namespace, kind: backend.resource,
+          workload: "Agent Sandbox controller"});
+      }
+      buttons.get(item.id).querySelector("small").textContent = type(item);
+    }
+    for (const [index, link] of layout.links.entries()) {
+      Object.assign(link, baseLayout.links[index]);
+      if (modelRoute.direct && link.id === "model") {
+        link.from = mode === "release" ? "console" : "app";
+        link.call = "Model relay → HiRoute · POST /v1/chat/completions";
+      }
+      if (link.id === "agent") link.call = `${harness} · ${modelRoute.direct ? "MCP" : "model / MCP"}`;
+      if (alternate && link.id === "provision") link.call = backend.provision;
+      if (alternate && link.id === "sandboxExec") {
+        link.call = backend.execute;
+        if (link.from === "mcp") link.to = "sandbox";
+        else link.from = mode === "release" ? "console" : "app";
+      }
+      paths[index].setAttribute("d", path(nodes.get(link.from), nodes.get(link.to), link));
+    }
     scope.textContent = t(evidence.simulated ? "topology.simulated" : "topology.scope");
     legend.replaceChildren(...Object.entries(states).map(([state, key]) => {
       const item = element("span", "", t(key));

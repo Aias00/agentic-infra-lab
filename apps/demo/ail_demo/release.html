@@ -26,6 +26,7 @@
     <div>
       <h1><a class="demo-title-link" href="/" data-i18n="rollout.name" data-i18n-title="rollout.back">Kubernetes rollout troubleshooting</a></h1>
       <p id="release-intro" data-i18n="rollout.intro">Check the checkout rollout. Inject a readiness fault to rehearse diagnosis and repair.</p>
+      <p id="sandbox-backend"></p>
       <p id="release-preview" data-i18n="rollout.preview" hidden>Read-only preview. Connect to the lab cluster to run the drill.</p>
     </div>
     <div class="demo-tools">
@@ -73,9 +74,9 @@
         <span id="call-count" class="call-count"></span>
       </header>
       <ol class="phase-strip" id="release-phases" aria-label="Workflow" data-i18n-aria="rollout.workflow" hidden>
-        <li data-phase="diagnose"><b data-i18n="rollout.phase_agent">Agent</b><small>DeepSeek Harness</small></li>
+        <li data-phase="diagnose"><b data-i18n="rollout.phase_agent">Agent</b><small id="agent-harness"></small></li>
         <li data-phase="snapshot"><b data-i18n="rollout.phase_evidence">Evidence</b><small>Kubernetes API</small></li>
-        <li data-phase="sandbox"><b data-i18n="rollout.phase_sandbox">Sandbox</b><small>OpenSandbox / gVisor</small></li>
+        <li data-phase="sandbox"><b data-i18n="rollout.phase_sandbox">Sandbox</b><small id="sandbox-runtime">OpenSandbox / gVisor</small></li>
         <li data-phase="patch"><b data-i18n="rollout.phase_repair">Repair</b><small>release-writer</small></li>
       </ol>
       <section id="model-usage" class="model-usage" hidden></section>

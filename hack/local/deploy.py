@@ -27,6 +27,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "hack"))
 from virtual_test import Fetcher, steps_for  # noqa: E402
+import kind_hiroute  # noqa: E402
 
 PROFILE = "local"
 
@@ -36,7 +37,8 @@ def log(msg: str) -> None:
 
 
 class Cluster:
-    def __init__(self, kubectl: str) -> None:
+    def __init__(self, kubectl: str, *, shared: bool = False) -> None:
+        self.apply_flags = [] if shared else ["--force-conflicts"]
         self.kubectl = kubectl
 
     def run(self, *args: str, stdin: str | None = None, check: bool = True) -> subprocess.CompletedProcess:
@@ -51,10 +53,10 @@ class Cluster:
         crds = [d for d in docs if d.get("kind") == "CustomResourceDefinition"]
         rest = [d for d in docs if d.get("kind") != "CustomResourceDefinition"]
         if crds:
-            self.run("apply", "--server-side", "--force-conflicts", "-f", "-", stdin=yaml.safe_dump_all(crds))
+            self.run("apply", "--server-side", *self.apply_flags, "-f", "-", stdin=yaml.safe_dump_all(crds))
             self.run("wait", "--for=condition=Established", "crd", "--all", "--timeout=60s")
         if rest:
-            self.run("apply", "--server-side", "--force-conflicts", "-f", "-", stdin=yaml.safe_dump_all(rest))
+            self.run("apply", "--server-side", *self.apply_flags, "-f", "-", stdin=yaml.safe_dump_all(rest))
 
     def secret_exists(self, namespace: str, name: str) -> bool:
         return self.run("-n", namespace, "get", "secret", name, check=False).returncode == 0
@@ -220,15 +222,26 @@ def main() -> int:
     parser.add_argument("--skip", default=os.environ.get("AIL_SKIP_STEPS", ""),
                         help="comma-separated step ids to leave out (AIL_SKIP_STEPS)")
     parser.add_argument("--only", default="", help="comma-separated step ids; apply nothing else")
+    parser.add_argument("--kind-hiroute", action="store_true", help="use the Kind entry point and HiRoute model route")
     args = parser.parse_args()
 
     versions = yaml.safe_load((ROOT / "versions.yaml").read_text())
     definition = yaml.safe_load((ROOT / "profiles" / PROFILE / "profile.yaml").read_text())
     fetcher = Fetcher(ROOT / ".out" / "virtual-test" / "cache")
-    cluster = Cluster(args.kubectl)
+    cluster = Cluster(args.kubectl, shared=args.kind_hiroute)
     skip = {s for s in args.skip.split(",") if s}
     only = {s for s in args.only.split(",") if s}
 
+    if args.kind_hiroute:
+        if cluster.run("config", "current-context").stdout.strip() != "kind-hiroute-k8s":
+            raise RuntimeError("expected the project Kind kubeconfig for hiroute-k8s")
+        # The runtime is installed and tested separately. No unpublished memory image.
+        skip.update({"gvisor", "powercontext"})
+        if args.target == "deploy":
+            route = kind_hiroute.route()
+            namespace, secret = ("inference", route.secret) if route else ("demo", kind_hiroute.DIRECT_SECRET)
+            if not cluster.secret_exists(namespace, secret):
+                raise RuntimeError(f"missing {namespace}/{secret} Secret with Authorization header")
     steps = [s for s in steps_for(definition, args.runtime, args.tracing) if s["target"] == args.target]
     if only:
         steps = [s for s in steps if s["id"] in only]
@@ -248,7 +261,7 @@ def main() -> int:
 
     # The demo image is built from apps/demo and imported, never pulled.
     for step in steps:
-        if step["id"] == "demo-app" and "demo-app" not in skip:
+        if not args.kind_hiroute and step["id"] == "demo-app" and "demo-app" not in skip:
             image = versions["components"]["demo-app"]["images_unpublished"][0]
             if not node_has_image(args.machine, image):
                 raise RuntimeError(f"image {image} is not on the node; run hack/local/build-image.sh first")
@@ -264,7 +277,10 @@ def main() -> int:
                 cluster.apply(fetcher.manifest(url).read_text())
         elif "manifests" in step:
             for manifest in step["manifests"]:
-                cluster.apply((ROOT / manifest).read_text())
+                if args.kind_hiroute and sid in ("gateway", "demo-app"):
+                    cluster.apply(kind_hiroute.render(manifest, route))
+                else:
+                    cluster.apply((ROOT / manifest).read_text())
         else:
             comp = versions["components"][step["component"]]
             spec = comp["extra_charts"][step["chart"]] if step.get("chart") else comp["chart"]
@@ -275,6 +291,8 @@ def main() -> int:
                    "--wait", "--timeout", "10m"]
             for values in step.get("values", []):
                 cmd += ["--values", str(ROOT / values)]
+            if args.kind_hiroute and sid == "monitoring":
+                cmd += ["--set", "prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.storageClassName=standard"]
             proc = subprocess.run(cmd, capture_output=True, text=True)
             if proc.returncode != 0:
                 raise RuntimeError(f"step {sid}: helm: {proc.stderr.strip()[-1200:]}")

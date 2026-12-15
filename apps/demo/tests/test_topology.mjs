@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {imageEvidence, releaseEvidence} from "../ail_demo/static/topology-data.mjs";
+import {imageEvidence, releaseEvidence, sandboxBackend, modelGateway, agentHarness} from "../ail_demo/static/topology-data.mjs";
 
 test("photo edges require evidence from the displayed job", () => {
   const job = {
@@ -43,4 +43,40 @@ test("a rejected release read only marks the attempted call as failed", () => {
   const {edges} = releaseEvidence({timeline: [{kind: "reader", state: "failed"}]});
   assert.equal(edges.read, "failed");
   assert.equal(edges.readApi, undefined);
+});
+
+test("backend metadata follows the selected sandbox manager", () => {
+  const initial = sandboxBackend();
+  assert.equal(initial.name, "OpenSandbox");
+  assert.equal(initial.namespace, "opensandbox");
+  const alternate = sandboxBackend("agent-sandbox");
+  assert.equal(alternate.name, "Kubernetes Agent Sandbox");
+  assert.equal(alternate.namespace, "ail-agent-sandbox");
+  assert.equal(alternate.resource, "SandboxClaim");
+  assert.equal(alternate.execute, "sandboxd · gRPC / REST");
+  assert.equal(sandboxBackend("opensandbox").name, "OpenSandbox");
+});
+
+test("direct model observations leave MCP gateway evidence independent", () => {
+  assert.equal(modelGateway("hiroute").direct, true);
+  assert.equal(modelGateway().direct, false);
+  const job = {model_usage: [{ok: true}], trace_id: "job"};
+  assert.deepEqual(imageEvidence(job, null, "hiroute").edges, {model: "observed"});
+  assert.deepEqual(releaseEvidence({model_gateway: "hiroute", model_usage: [{ok: true}]}).edges,
+    {model: "observed"});
+  const trace = {id: "job", data: {rows: [{label: {k: "tl.turn"}, status: "200"}]}};
+  assert.deepEqual(imageEvidence(job, trace, "hiroute").edges, {model: "observed"});
+  const release = releaseEvidence({model_gateway: "hiroute", timeline: [{kind: "model", state: "done"}]});
+  assert.deepEqual(release.edges, {model: "observed"});
+  assert.deepEqual(imageEvidence({model_usage: [{ok: false}]}, null, "hiroute").edges, {model: "failed"});
+  assert.deepEqual(imageEvidence({model_usage: [{}]}, null, "hiroute").edges, {});
+});
+
+test("harness metadata follows the selected agent engine", () => {
+  assert.equal(agentHarness(), "DeepSeek Harness");
+  assert.equal(agentHarness("deepseek"), "DeepSeek Harness");
+  assert.equal(agentHarness("pi"), "Pi");
+  assert.equal(modelGateway("hiroute", "pi").request, "Pi → HiRoute → Model API");
+  assert.equal(modelGateway("hiroute").request, "DeepSeek Harness → HiRoute → Model API");
+  assert.equal(modelGateway("agentgateway", "pi").request, "Agentgateway → Model API");
 });

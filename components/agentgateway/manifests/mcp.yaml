@@ -11,7 +11,7 @@
 # servers ("targets"). The gateway prefixes tool names with the target name and "_", so the
 # agent sees exactly: sandbox_command_run, image_edit_image.
 #
-#   sandbox  the OpenSandbox MCP server (opensandbox-mcp 1.2.1, Streamable HTTP, /mcp). It
+#   sandbox  the OpenSandbox MCP server (opensandbox-mcp 1.3.1, Streamable HTTP, /mcp). It
 #            has no published image; it runs from the demo application's image, in
 #            namespace opensandbox-system, and does not exist until that image does.
 #   image    the demo application's own `edit_image` tool (apps/demo, port 8081).

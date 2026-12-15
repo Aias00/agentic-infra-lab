@@ -1,0 +1,29 @@
+# An existing Kind cluster may host other applications. Only demo workloads
+# should be able to spend the model grant. kubectl port-forward uses loopback.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lab-gateway-ingress
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: inference-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: demo
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: opensandbox
+      ports:
+        - {port: 3128, protocol: TCP}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {port: metrics, protocol: TCP}

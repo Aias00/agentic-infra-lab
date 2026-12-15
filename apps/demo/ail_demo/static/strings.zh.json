@@ -456,7 +456,7 @@
   "topology.stub": "本地占位实现",
   "topology.endpoints": "{count} 个就绪地址",
   "topology.sandbox_assigned": "已分配给本次任务",
-  "topology.sandbox_id": "OpenSandbox 沙箱 ID · {id}",
+  "topology.sandbox_id": "沙箱 ID · {id}",
   "topology.ready": "已就绪",
   "topology.unready": "未就绪",
  "presenter.name": "图像生成",

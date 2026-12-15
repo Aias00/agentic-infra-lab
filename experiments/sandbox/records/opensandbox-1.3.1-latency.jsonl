@@ -1,0 +1,235 @@
+{"step": "version", "sdk": "1.3.1", "httpx": "0.29.0"}
+{"grace": "default", "rep": 0, "step": "ready"}
+{"grace": "default", "rep": 0, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [8.141, 7.055, 9.174, 8.393, 7.571, 8.285, 8.57, 8.073, 7.6, 8.396, 9.096, 9.065, 8.611, 7.878, 8.665, 10.634, 9.83, 8.744, 8.298, 7.668]}
+{"step": "probe", "grace": "default", "rep": 0, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 216.453, "stdout_ms": 14.418, "complete_ms": 14.527, "tail_ms": 201.926, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 0, "path": "direct", "api": "http", "total_ms": 216.478, "stdout_ms": 14.46, "complete_ms": 14.559, "tail_ms": 201.919, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 0, "i": 0, "path": "direct", "api": "sdk", "total_ms": 224.143, "stdout_ms": 18.661, "complete_ms": 18.717, "tail_ms": 205.426, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 0, "i": 0, "path": "proxy", "api": "http", "total_ms": 233.359, "stdout_ms": 31.219, "complete_ms": 31.338, "tail_ms": 202.021, "exec_ms": 24}
+{"step": "probe", "grace": "default", "rep": 0, "i": 1, "path": "direct", "api": "http", "total_ms": 213.968, "stdout_ms": 12.818, "complete_ms": 12.896, "tail_ms": 201.072, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 1, "path": "direct", "api": "sdk", "total_ms": 214.418, "stdout_ms": 13.495, "complete_ms": 13.606, "tail_ms": 200.812, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 0, "i": 1, "path": "proxy", "api": "http", "total_ms": 214.968, "stdout_ms": 12.72, "complete_ms": 12.777, "tail_ms": 202.191, "exec_ms": 9}
+{"step": "probe", "grace": "default", "rep": 0, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 218.71, "stdout_ms": 16.527, "complete_ms": 16.614, "tail_ms": 202.096, "exec_ms": 13}
+{"step": "probe", "grace": "default", "rep": 0, "i": 2, "path": "direct", "api": "sdk", "total_ms": 220.358, "stdout_ms": 18.912, "complete_ms": 19.082, "tail_ms": 201.276, "exec_ms": 16}
+{"step": "probe", "grace": "default", "rep": 0, "i": 2, "path": "proxy", "api": "http", "total_ms": 214.881, "stdout_ms": 13.073, "complete_ms": 13.13, "tail_ms": 201.751, "exec_ms": 9}
+{"step": "probe", "grace": "default", "rep": 0, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 220.397, "stdout_ms": 18.306, "complete_ms": 18.415, "tail_ms": 201.982, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 0, "i": 2, "path": "direct", "api": "http", "total_ms": 214.302, "stdout_ms": 13.29, "complete_ms": 13.368, "tail_ms": 200.934, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 3, "path": "proxy", "api": "http", "total_ms": 220.518, "stdout_ms": 18.975, "complete_ms": 19.072, "tail_ms": 201.446, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 0, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 215.077, "stdout_ms": 13.376, "complete_ms": 13.46, "tail_ms": 201.617, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 3, "path": "direct", "api": "http", "total_ms": 212.274, "stdout_ms": 11.237, "complete_ms": 11.33, "tail_ms": 200.945, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 3, "path": "direct", "api": "sdk", "total_ms": 213.695, "stdout_ms": 12.311, "complete_ms": 12.413, "tail_ms": 201.282, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 231.069, "stdout_ms": 29.045, "complete_ms": 29.218, "tail_ms": 201.851, "exec_ms": 21}
+{"step": "probe", "grace": "default", "rep": 0, "i": 4, "path": "direct", "api": "http", "total_ms": 225.408, "stdout_ms": 24.086, "complete_ms": 24.209, "tail_ms": 201.199, "exec_ms": 21}
+{"step": "probe", "grace": "default", "rep": 0, "i": 4, "path": "direct", "api": "sdk", "total_ms": 218.783, "stdout_ms": 16.973, "complete_ms": 17.009, "tail_ms": 201.774, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 0, "i": 4, "path": "proxy", "api": "http", "total_ms": 214.808, "stdout_ms": 13.159, "complete_ms": 13.236, "tail_ms": 201.572, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 5, "path": "direct", "api": "http", "total_ms": 216.409, "stdout_ms": 14.559, "complete_ms": 14.579, "tail_ms": 201.83, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 0, "i": 5, "path": "direct", "api": "sdk", "total_ms": 222.686, "stdout_ms": 20.575, "complete_ms": 21.589, "tail_ms": 201.097, "exec_ms": 18}
+{"step": "probe", "grace": "default", "rep": 0, "i": 5, "path": "proxy", "api": "http", "total_ms": 220.506, "stdout_ms": 19.51, "complete_ms": 19.62, "tail_ms": 200.886, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 0, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 219.133, "stdout_ms": 18.046, "complete_ms": 18.187, "tail_ms": 200.946, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 0, "i": 6, "path": "direct", "api": "sdk", "total_ms": 213.406, "stdout_ms": 11.806, "complete_ms": 11.9, "tail_ms": 201.507, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 6, "path": "proxy", "api": "http", "total_ms": 218.648, "stdout_ms": 16.572, "complete_ms": 16.646, "tail_ms": 202.002, "exec_ms": 13}
+{"step": "probe", "grace": "default", "rep": 0, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 215.105, "stdout_ms": 13.267, "complete_ms": 13.369, "tail_ms": 201.736, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 6, "path": "direct", "api": "http", "total_ms": 213.307, "stdout_ms": 11.598, "complete_ms": 11.614, "tail_ms": 201.693, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 0, "i": 7, "path": "proxy", "api": "http", "total_ms": 217.029, "stdout_ms": 15.037, "complete_ms": 15.123, "tail_ms": 201.906, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 215.165, "stdout_ms": 13.028, "complete_ms": 13.128, "tail_ms": 202.037, "exec_ms": 9}
+{"step": "probe", "grace": "default", "rep": 0, "i": 7, "path": "direct", "api": "http", "total_ms": 214.649, "stdout_ms": 13.307, "complete_ms": 13.39, "tail_ms": 201.259, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 0, "i": 7, "path": "direct", "api": "sdk", "total_ms": 215.006, "stdout_ms": 13.249, "complete_ms": 13.344, "tail_ms": 201.662, "exec_ms": 12}
+{"step": "shell", "grace": "default", "rep": 0, "i": 0, "total_ms": 205.343, "stdout_ms": 4.543, "complete_ms": 4.558, "tail_ms": 200.785, "exec_ms": 3}
+{"step": "shell", "grace": "default", "rep": 0, "i": 1, "total_ms": 205.338, "stdout_ms": 4.086, "complete_ms": 4.172, "tail_ms": 201.167, "exec_ms": 2}
+{"step": "shell", "grace": "default", "rep": 0, "i": 2, "total_ms": 205.335, "stdout_ms": 4.204, "complete_ms": 4.22, "tail_ms": 201.114, "exec_ms": 2}
+{"step": "checks", "grace": "default", "rep": 0, "ok": true}
+{"step": "killed", "grace": "default", "rep": 0}
+{"grace": "20ms", "rep": 0, "step": "ready"}
+{"grace": "20ms", "rep": 0, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [7.741, 7.298, 6.791, 7.556, 8.177, 7.092, 7.142, 7.304, 8.918, 7.946, 7.682, 6.805, 6.661, 7.073, 6.779, 7.627, 7.606, 6.764, 7.149, 7.648]}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 37.302, "stdout_ms": 15.902, "complete_ms": 16.009, "tail_ms": 21.293, "exec_ms": 12}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 0, "path": "direct", "api": "http", "total_ms": 32.685, "stdout_ms": 11.282, "complete_ms": 11.359, "tail_ms": 21.326, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 0, "path": "direct", "api": "sdk", "total_ms": 31.105, "stdout_ms": 10.562, "complete_ms": 10.641, "tail_ms": 20.464, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 0, "path": "proxy", "api": "http", "total_ms": 33.794, "stdout_ms": 12.867, "complete_ms": 12.964, "tail_ms": 20.83, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 1, "path": "direct", "api": "http", "total_ms": 31.868, "stdout_ms": 10.965, "complete_ms": 11.072, "tail_ms": 20.795, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 1, "path": "direct", "api": "sdk", "total_ms": 32.432, "stdout_ms": 10.904, "complete_ms": 11.001, "tail_ms": 21.431, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 1, "path": "proxy", "api": "http", "total_ms": 34.525, "stdout_ms": 13.398, "complete_ms": 13.491, "tail_ms": 21.034, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 35.572, "stdout_ms": 13.628, "complete_ms": 13.72, "tail_ms": 21.853, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 2, "path": "direct", "api": "sdk", "total_ms": 32.605, "stdout_ms": 11.552, "complete_ms": 11.671, "tail_ms": 20.934, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 2, "path": "proxy", "api": "http", "total_ms": 33.306, "stdout_ms": 12.261, "complete_ms": 12.332, "tail_ms": 20.974, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 34.139, "stdout_ms": 13.112, "complete_ms": 13.192, "tail_ms": 20.946, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 2, "path": "direct", "api": "http", "total_ms": 32.578, "stdout_ms": 11.062, "complete_ms": 11.134, "tail_ms": 21.443, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 3, "path": "proxy", "api": "http", "total_ms": 35.141, "stdout_ms": 14.182, "complete_ms": 14.277, "tail_ms": 20.864, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 36.011, "stdout_ms": 14.597, "complete_ms": 14.691, "tail_ms": 21.32, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 3, "path": "direct", "api": "http", "total_ms": 32.599, "stdout_ms": 11.311, "complete_ms": 11.325, "tail_ms": 21.274, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 3, "path": "direct", "api": "sdk", "total_ms": 33.047, "stdout_ms": 11.578, "complete_ms": 11.664, "tail_ms": 21.382, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 34.602, "stdout_ms": 12.686, "complete_ms": 12.793, "tail_ms": 21.81, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 4, "path": "direct", "api": "http", "total_ms": 32.237, "stdout_ms": 11.012, "complete_ms": 11.028, "tail_ms": 21.21, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 4, "path": "direct", "api": "sdk", "total_ms": 34.277, "stdout_ms": 13.273, "complete_ms": 13.304, "tail_ms": 20.973, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 4, "path": "proxy", "api": "http", "total_ms": 37.114, "stdout_ms": 15.557, "complete_ms": 15.653, "tail_ms": 21.46, "exec_ms": 12}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 5, "path": "direct", "api": "http", "total_ms": 32.49, "stdout_ms": 11.16, "complete_ms": 11.243, "tail_ms": 21.246, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 5, "path": "direct", "api": "sdk", "total_ms": 32.319, "stdout_ms": 10.739, "complete_ms": 10.851, "tail_ms": 21.468, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 5, "path": "proxy", "api": "http", "total_ms": 34.679, "stdout_ms": 13.305, "complete_ms": 13.376, "tail_ms": 21.303, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 34.181, "stdout_ms": 12.392, "complete_ms": 12.451, "tail_ms": 21.73, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 6, "path": "direct", "api": "sdk", "total_ms": 34.254, "stdout_ms": 12.953, "complete_ms": 12.977, "tail_ms": 21.277, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 6, "path": "proxy", "api": "http", "total_ms": 36.271, "stdout_ms": 14.55, "complete_ms": 14.639, "tail_ms": 21.632, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 34.307, "stdout_ms": 12.523, "complete_ms": 12.604, "tail_ms": 21.703, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 6, "path": "direct", "api": "http", "total_ms": 32.748, "stdout_ms": 11.991, "complete_ms": 12.06, "tail_ms": 20.688, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 7, "path": "proxy", "api": "http", "total_ms": 34.121, "stdout_ms": 12.326, "complete_ms": 12.396, "tail_ms": 21.726, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 36.124, "stdout_ms": 13.804, "complete_ms": 13.909, "tail_ms": 22.216, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 7, "path": "direct", "api": "http", "total_ms": 35.125, "stdout_ms": 13.503, "complete_ms": 13.617, "tail_ms": 21.509, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 0, "i": 7, "path": "direct", "api": "sdk", "total_ms": 32.926, "stdout_ms": 12.057, "complete_ms": 12.152, "tail_ms": 20.774, "exec_ms": 11}
+{"step": "shell", "grace": "20ms", "rep": 0, "i": 0, "total_ms": 25.019, "stdout_ms": 3.96, "complete_ms": 4.027, "tail_ms": 20.992, "exec_ms": 2}
+{"step": "shell", "grace": "20ms", "rep": 0, "i": 1, "total_ms": 24.213, "stdout_ms": 3.499, "complete_ms": 3.564, "tail_ms": 20.649, "exec_ms": 2}
+{"step": "shell", "grace": "20ms", "rep": 0, "i": 2, "total_ms": 25.437, "stdout_ms": 4.2, "complete_ms": 4.213, "tail_ms": 21.223, "exec_ms": 3}
+{"step": "checks", "grace": "20ms", "rep": 0, "ok": true}
+{"step": "killed", "grace": "20ms", "rep": 0}
+{"grace": "0ms", "rep": 0, "step": "ready"}
+{"grace": "0ms", "rep": 0, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [7.491, 7.153, 8.443, 6.632, 6.801, 6.762, 7.099, 6.981, 7.245, 6.819, 8.467, 8.215, 7.785, 8.042, 10.319, 8.286, 7.383, 6.744, 7.315, 6.979]}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 13.433, "stdout_ms": 12.615, "complete_ms": 12.987, "tail_ms": 0.446, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 0, "path": "direct", "api": "http", "total_ms": 10.681, "stdout_ms": 10.466, "complete_ms": 10.514, "tail_ms": 0.167, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 0, "path": "direct", "api": "sdk", "total_ms": 10.66, "stdout_ms": 10.351, "complete_ms": 10.446, "tail_ms": 0.214, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 0, "path": "proxy", "api": "http", "total_ms": 13.509, "stdout_ms": 12.955, "complete_ms": 13.169, "tail_ms": 0.34, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 1, "path": "direct", "api": "http", "total_ms": 11.783, "stdout_ms": 11.504, "complete_ms": 11.59, "tail_ms": 0.194, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 1, "path": "direct", "api": "sdk", "total_ms": 11.565, "stdout_ms": 11.304, "complete_ms": 11.335, "tail_ms": 0.23, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 1, "path": "proxy", "api": "http", "total_ms": 13.706, "stdout_ms": 13.187, "complete_ms": 13.311, "tail_ms": 0.394, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 13.635, "stdout_ms": 13.127, "complete_ms": 13.355, "tail_ms": 0.28, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 2, "path": "direct", "api": "sdk", "total_ms": 10.481, "stdout_ms": 10.222, "complete_ms": 10.247, "tail_ms": 0.234, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 2, "path": "proxy", "api": "http", "total_ms": 13.894, "stdout_ms": 13.367, "complete_ms": 13.614, "tail_ms": 0.279, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 12.877, "stdout_ms": 12.381, "complete_ms": 12.592, "tail_ms": 0.285, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 2, "path": "direct", "api": "http", "total_ms": 11.002, "stdout_ms": 10.713, "complete_ms": 10.784, "tail_ms": 0.218, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 3, "path": "proxy", "api": "http", "total_ms": 14.186, "stdout_ms": 13.668, "complete_ms": 13.946, "tail_ms": 0.241, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 15.629, "stdout_ms": 15.112, "complete_ms": 15.258, "tail_ms": 0.371, "exec_ms": 12}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 3, "path": "direct", "api": "http", "total_ms": 12.635, "stdout_ms": 12.321, "complete_ms": 12.429, "tail_ms": 0.206, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 3, "path": "direct", "api": "sdk", "total_ms": 13.01, "stdout_ms": 12.653, "complete_ms": 12.775, "tail_ms": 0.235, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 15.584, "stdout_ms": 15.0, "complete_ms": 15.153, "tail_ms": 0.431, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 4, "path": "direct", "api": "http", "total_ms": 11.228, "stdout_ms": 10.942, "complete_ms": 11.049, "tail_ms": 0.179, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 4, "path": "direct", "api": "sdk", "total_ms": 10.579, "stdout_ms": 10.277, "complete_ms": 10.381, "tail_ms": 0.198, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 4, "path": "proxy", "api": "http", "total_ms": 13.708, "stdout_ms": 13.158, "complete_ms": 13.367, "tail_ms": 0.34, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 5, "path": "direct", "api": "http", "total_ms": 11.997, "stdout_ms": 11.705, "complete_ms": 11.723, "tail_ms": 0.274, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 5, "path": "direct", "api": "sdk", "total_ms": 11.636, "stdout_ms": 11.321, "complete_ms": 11.352, "tail_ms": 0.284, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 5, "path": "proxy", "api": "http", "total_ms": 14.43, "stdout_ms": 13.907, "complete_ms": 14.096, "tail_ms": 0.334, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 13.797, "stdout_ms": 13.261, "complete_ms": 13.406, "tail_ms": 0.391, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 6, "path": "direct", "api": "sdk", "total_ms": 12.109, "stdout_ms": 11.731, "complete_ms": 11.865, "tail_ms": 0.243, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 6, "path": "proxy", "api": "http", "total_ms": 14.404, "stdout_ms": 13.872, "complete_ms": 14.089, "tail_ms": 0.315, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 15.707, "stdout_ms": 14.39, "complete_ms": 14.678, "tail_ms": 1.029, "exec_ms": 12}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 6, "path": "direct", "api": "http", "total_ms": 13.143, "stdout_ms": 12.839, "complete_ms": 12.855, "tail_ms": 0.288, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 7, "path": "proxy", "api": "http", "total_ms": 14.13, "stdout_ms": 13.576, "complete_ms": 13.788, "tail_ms": 0.342, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 12.827, "stdout_ms": 12.323, "complete_ms": 12.528, "tail_ms": 0.3, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 7, "path": "direct", "api": "http", "total_ms": 10.348, "stdout_ms": 10.092, "complete_ms": 10.108, "tail_ms": 0.24, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 0, "i": 7, "path": "direct", "api": "sdk", "total_ms": 11.168, "stdout_ms": 10.829, "complete_ms": 10.928, "tail_ms": 0.24, "exec_ms": 9}
+{"step": "shell", "grace": "0ms", "rep": 0, "i": 0, "total_ms": 3.527, "stdout_ms": 3.326, "complete_ms": 3.373, "tail_ms": 0.154, "exec_ms": 2}
+{"step": "shell", "grace": "0ms", "rep": 0, "i": 1, "total_ms": 3.448, "stdout_ms": 3.197, "complete_ms": 3.261, "tail_ms": 0.187, "exec_ms": 2}
+{"step": "shell", "grace": "0ms", "rep": 0, "i": 2, "total_ms": 3.212, "stdout_ms": 2.964, "complete_ms": 3.043, "tail_ms": 0.17, "exec_ms": 2}
+{"step": "checks", "grace": "0ms", "rep": 0, "ok": true}
+{"step": "killed", "grace": "0ms", "rep": 0}
+{"grace": "0ms", "rep": 1, "step": "ready"}
+{"grace": "0ms", "rep": 1, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [7.688, 7.725, 7.614, 7.766, 7.943, 8.034, 7.518, 7.187, 7.995, 7.95, 7.63, 8.431, 7.32, 7.566, 7.948, 8.249, 8.276, 7.427, 7.779, 8.125]}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 14.331, "stdout_ms": 13.84, "complete_ms": 13.956, "tail_ms": 0.374, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 0, "path": "direct", "api": "http", "total_ms": 12.409, "stdout_ms": 12.113, "complete_ms": 12.13, "tail_ms": 0.278, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 0, "path": "direct", "api": "sdk", "total_ms": 16.493, "stdout_ms": 15.727, "complete_ms": 16.172, "tail_ms": 0.321, "exec_ms": 14}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 0, "path": "proxy", "api": "http", "total_ms": 27.099, "stdout_ms": 25.046, "complete_ms": 25.295, "tail_ms": 1.804, "exec_ms": 21}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 1, "path": "direct", "api": "http", "total_ms": 25.231, "stdout_ms": 23.334, "complete_ms": 24.998, "tail_ms": 0.233, "exec_ms": 22}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 1, "path": "direct", "api": "sdk", "total_ms": 12.45, "stdout_ms": 12.113, "complete_ms": 12.14, "tail_ms": 0.309, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 1, "path": "proxy", "api": "http", "total_ms": 14.008, "stdout_ms": 13.418, "complete_ms": 13.639, "tail_ms": 0.369, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 13.661, "stdout_ms": 13.101, "complete_ms": 13.364, "tail_ms": 0.297, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 2, "path": "direct", "api": "sdk", "total_ms": 12.368, "stdout_ms": 12.035, "complete_ms": 12.153, "tail_ms": 0.215, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 2, "path": "proxy", "api": "http", "total_ms": 14.618, "stdout_ms": 13.925, "complete_ms": 14.234, "tail_ms": 0.384, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 14.695, "stdout_ms": 14.436, "complete_ms": 14.467, "tail_ms": 0.228, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 2, "path": "direct", "api": "http", "total_ms": 11.91, "stdout_ms": 11.6, "complete_ms": 11.616, "tail_ms": 0.294, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 3, "path": "proxy", "api": "http", "total_ms": 14.469, "stdout_ms": 13.892, "complete_ms": 14.071, "tail_ms": 0.398, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 12.737, "stdout_ms": 12.276, "complete_ms": 12.361, "tail_ms": 0.376, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 3, "path": "direct", "api": "http", "total_ms": 11.035, "stdout_ms": 10.687, "complete_ms": 10.807, "tail_ms": 0.228, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 3, "path": "direct", "api": "sdk", "total_ms": 11.366, "stdout_ms": 10.938, "complete_ms": 11.166, "tail_ms": 0.2, "exec_ms": 9}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 14.85, "stdout_ms": 14.268, "complete_ms": 14.562, "tail_ms": 0.288, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 4, "path": "direct", "api": "http", "total_ms": 11.298, "stdout_ms": 10.999, "complete_ms": 11.019, "tail_ms": 0.28, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 4, "path": "direct", "api": "sdk", "total_ms": 11.92, "stdout_ms": 11.486, "complete_ms": 11.671, "tail_ms": 0.249, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 4, "path": "proxy", "api": "http", "total_ms": 14.777, "stdout_ms": 13.901, "complete_ms": 14.458, "tail_ms": 0.319, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 5, "path": "direct", "api": "http", "total_ms": 12.054, "stdout_ms": 11.583, "complete_ms": 11.65, "tail_ms": 0.404, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 5, "path": "direct", "api": "sdk", "total_ms": 11.867, "stdout_ms": 11.506, "complete_ms": 11.635, "tail_ms": 0.232, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 5, "path": "proxy", "api": "http", "total_ms": 14.529, "stdout_ms": 13.888, "complete_ms": 14.187, "tail_ms": 0.343, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 15.661, "stdout_ms": 15.107, "complete_ms": 15.281, "tail_ms": 0.381, "exec_ms": 12}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 6, "path": "direct", "api": "sdk", "total_ms": 12.473, "stdout_ms": 12.153, "complete_ms": 12.181, "tail_ms": 0.292, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 6, "path": "proxy", "api": "http", "total_ms": 13.632, "stdout_ms": 13.121, "complete_ms": 13.209, "tail_ms": 0.423, "exec_ms": 10}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 14.447, "stdout_ms": 13.894, "complete_ms": 14.085, "tail_ms": 0.362, "exec_ms": 11}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 6, "path": "direct", "api": "http", "total_ms": 30.427, "stdout_ms": 27.568, "complete_ms": 30.169, "tail_ms": 0.259, "exec_ms": 26}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 7, "path": "proxy", "api": "http", "total_ms": 27.247, "stdout_ms": 24.986, "complete_ms": 25.394, "tail_ms": 1.853, "exec_ms": 19}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 30.919, "stdout_ms": 29.812, "complete_ms": 29.91, "tail_ms": 1.009, "exec_ms": 26}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 7, "path": "direct", "api": "http", "total_ms": 25.867, "stdout_ms": 24.394, "complete_ms": 24.51, "tail_ms": 1.357, "exec_ms": 22}
+{"step": "probe", "grace": "0ms", "rep": 1, "i": 7, "path": "direct", "api": "sdk", "total_ms": 21.347, "stdout_ms": 21.0, "complete_ms": 21.03, "tail_ms": 0.317, "exec_ms": 19}
+{"step": "shell", "grace": "0ms", "rep": 1, "i": 0, "total_ms": 3.629, "stdout_ms": 3.325, "complete_ms": 3.401, "tail_ms": 0.228, "exec_ms": 2}
+{"step": "shell", "grace": "0ms", "rep": 1, "i": 1, "total_ms": 4.412, "stdout_ms": 3.907, "complete_ms": 4.171, "tail_ms": 0.24, "exec_ms": 3}
+{"step": "shell", "grace": "0ms", "rep": 1, "i": 2, "total_ms": 3.59, "stdout_ms": 3.107, "complete_ms": 3.244, "tail_ms": 0.346, "exec_ms": 2}
+{"step": "checks", "grace": "0ms", "rep": 1, "ok": true}
+{"step": "killed", "grace": "0ms", "rep": 1}
+{"grace": "20ms", "rep": 1, "step": "ready"}
+{"grace": "20ms", "rep": 1, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [7.243, 7.271, 7.445, 7.283, 7.256, 6.91, 7.386, 7.062, 7.157, 8.501, 6.931, 7.431, 7.36, 7.375, 6.786, 7.201, 7.07, 6.937, 6.787, 7.283]}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 34.444, "stdout_ms": 12.703, "complete_ms": 12.786, "tail_ms": 21.658, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 0, "path": "direct", "api": "http", "total_ms": 35.221, "stdout_ms": 13.364, "complete_ms": 13.383, "tail_ms": 21.838, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 0, "path": "direct", "api": "sdk", "total_ms": 36.306, "stdout_ms": 14.203, "complete_ms": 14.463, "tail_ms": 21.843, "exec_ms": 13}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 0, "path": "proxy", "api": "http", "total_ms": 36.379, "stdout_ms": 14.393, "complete_ms": 14.475, "tail_ms": 21.904, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 1, "path": "direct", "api": "http", "total_ms": 34.024, "stdout_ms": 12.418, "complete_ms": 12.526, "tail_ms": 21.497, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 1, "path": "direct", "api": "sdk", "total_ms": 32.064, "stdout_ms": 11.816, "complete_ms": 11.854, "tail_ms": 20.21, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 1, "path": "proxy", "api": "http", "total_ms": 34.428, "stdout_ms": 12.702, "complete_ms": 12.784, "tail_ms": 21.643, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 35.712, "stdout_ms": 14.151, "complete_ms": 14.254, "tail_ms": 21.458, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 2, "path": "direct", "api": "sdk", "total_ms": 31.988, "stdout_ms": 10.516, "complete_ms": 10.613, "tail_ms": 21.375, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 2, "path": "proxy", "api": "http", "total_ms": 35.462, "stdout_ms": 14.348, "complete_ms": 14.454, "tail_ms": 21.008, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 36.209, "stdout_ms": 14.464, "complete_ms": 14.556, "tail_ms": 21.653, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 2, "path": "direct", "api": "http", "total_ms": 33.97, "stdout_ms": 12.162, "complete_ms": 12.178, "tail_ms": 21.792, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 3, "path": "proxy", "api": "http", "total_ms": 35.47, "stdout_ms": 14.424, "complete_ms": 14.513, "tail_ms": 20.957, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 35.469, "stdout_ms": 13.579, "complete_ms": 13.69, "tail_ms": 21.779, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 3, "path": "direct", "api": "http", "total_ms": 32.23, "stdout_ms": 11.426, "complete_ms": 11.442, "tail_ms": 20.788, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 3, "path": "direct", "api": "sdk", "total_ms": 32.543, "stdout_ms": 11.815, "complete_ms": 11.844, "tail_ms": 20.699, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 36.744, "stdout_ms": 15.3, "complete_ms": 15.409, "tail_ms": 21.336, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 4, "path": "direct", "api": "http", "total_ms": 34.249, "stdout_ms": 11.586, "complete_ms": 11.666, "tail_ms": 22.583, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 4, "path": "direct", "api": "sdk", "total_ms": 32.727, "stdout_ms": 11.53, "complete_ms": 11.664, "tail_ms": 21.063, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 4, "path": "proxy", "api": "http", "total_ms": 35.205, "stdout_ms": 14.117, "complete_ms": 14.179, "tail_ms": 21.026, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 5, "path": "direct", "api": "http", "total_ms": 32.545, "stdout_ms": 11.307, "complete_ms": 11.326, "tail_ms": 21.219, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 5, "path": "direct", "api": "sdk", "total_ms": 32.573, "stdout_ms": 11.54, "complete_ms": 11.654, "tail_ms": 20.919, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 5, "path": "proxy", "api": "http", "total_ms": 35.247, "stdout_ms": 14.078, "complete_ms": 14.161, "tail_ms": 21.087, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 35.308, "stdout_ms": 13.906, "complete_ms": 13.939, "tail_ms": 21.369, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 6, "path": "direct", "api": "sdk", "total_ms": 34.116, "stdout_ms": 12.694, "complete_ms": 12.825, "tail_ms": 21.291, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 6, "path": "proxy", "api": "http", "total_ms": 34.761, "stdout_ms": 13.039, "complete_ms": 13.115, "tail_ms": 21.646, "exec_ms": 9}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 33.991, "stdout_ms": 13.158, "complete_ms": 13.255, "tail_ms": 20.737, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 6, "path": "direct", "api": "http", "total_ms": 32.411, "stdout_ms": 11.798, "complete_ms": 11.868, "tail_ms": 20.543, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 7, "path": "proxy", "api": "http", "total_ms": 36.76, "stdout_ms": 14.774, "complete_ms": 14.842, "tail_ms": 21.918, "exec_ms": 11}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 36.388, "stdout_ms": 14.304, "complete_ms": 14.416, "tail_ms": 21.972, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 7, "path": "direct", "api": "http", "total_ms": 32.701, "stdout_ms": 11.409, "complete_ms": 11.423, "tail_ms": 21.278, "exec_ms": 10}
+{"step": "probe", "grace": "20ms", "rep": 1, "i": 7, "path": "direct", "api": "sdk", "total_ms": 34.037, "stdout_ms": 12.9, "complete_ms": 12.995, "tail_ms": 21.042, "exec_ms": 11}
+{"step": "shell", "grace": "20ms", "rep": 1, "i": 0, "total_ms": 26.213, "stdout_ms": 4.513, "complete_ms": 4.592, "tail_ms": 21.621, "exec_ms": 3}
+{"step": "shell", "grace": "20ms", "rep": 1, "i": 1, "total_ms": 24.164, "stdout_ms": 3.552, "complete_ms": 3.634, "tail_ms": 20.53, "exec_ms": 2}
+{"step": "shell", "grace": "20ms", "rep": 1, "i": 2, "total_ms": 26.121, "stdout_ms": 4.512, "complete_ms": 4.527, "tail_ms": 21.594, "exec_ms": 3}
+{"step": "checks", "grace": "20ms", "rep": 1, "ok": true}
+{"step": "killed", "grace": "20ms", "rep": 1}
+{"grace": "default", "rep": 1, "step": "ready"}
+{"grace": "default", "rep": 1, "step": "inner", "kernel": "4.19.0-gvisor 10001", "times": [9.071, 7.098, 8.422, 8.257, 7.23, 7.236, 7.347, 7.598, 7.125, 6.96, 7.142, 6.775, 7.304, 7.394, 7.214, 7.16, 6.877, 7.691, 7.634, 7.754]}
+{"step": "probe", "grace": "default", "rep": 1, "i": 0, "path": "proxy", "api": "sdk", "total_ms": 217.721, "stdout_ms": 15.949, "complete_ms": 16.029, "tail_ms": 201.691, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 0, "path": "direct", "api": "http", "total_ms": 212.839, "stdout_ms": 11.421, "complete_ms": 11.493, "tail_ms": 201.346, "exec_ms": 9}
+{"step": "probe", "grace": "default", "rep": 1, "i": 0, "path": "direct", "api": "sdk", "total_ms": 216.276, "stdout_ms": 14.001, "complete_ms": 14.103, "tail_ms": 202.173, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 0, "path": "proxy", "api": "http", "total_ms": 218.522, "stdout_ms": 17.038, "complete_ms": 17.135, "tail_ms": 201.387, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 1, "path": "direct", "api": "http", "total_ms": 217.069, "stdout_ms": 15.948, "complete_ms": 16.049, "tail_ms": 201.02, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 1, "i": 1, "path": "direct", "api": "sdk", "total_ms": 215.471, "stdout_ms": 14.044, "complete_ms": 14.069, "tail_ms": 201.402, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 1, "path": "proxy", "api": "http", "total_ms": 220.718, "stdout_ms": 19.046, "complete_ms": 19.143, "tail_ms": 201.575, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 1, "i": 1, "path": "proxy", "api": "sdk", "total_ms": 218.282, "stdout_ms": 16.612, "complete_ms": 16.709, "tail_ms": 201.573, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 2, "path": "direct", "api": "sdk", "total_ms": 215.757, "stdout_ms": 13.83, "complete_ms": 13.944, "tail_ms": 201.813, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 1, "i": 2, "path": "proxy", "api": "http", "total_ms": 223.453, "stdout_ms": 21.263, "complete_ms": 21.373, "tail_ms": 202.08, "exec_ms": 16}
+{"step": "probe", "grace": "default", "rep": 1, "i": 2, "path": "proxy", "api": "sdk", "total_ms": 222.505, "stdout_ms": 20.868, "complete_ms": 21.286, "tail_ms": 201.22, "exec_ms": 16}
+{"step": "probe", "grace": "default", "rep": 1, "i": 2, "path": "direct", "api": "http", "total_ms": 213.995, "stdout_ms": 12.348, "complete_ms": 12.437, "tail_ms": 201.559, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 1, "i": 3, "path": "proxy", "api": "http", "total_ms": 217.754, "stdout_ms": 15.5, "complete_ms": 15.584, "tail_ms": 202.169, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 1, "i": 3, "path": "proxy", "api": "sdk", "total_ms": 222.217, "stdout_ms": 17.868, "complete_ms": 17.964, "tail_ms": 204.252, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 1, "i": 3, "path": "direct", "api": "http", "total_ms": 219.877, "stdout_ms": 17.289, "complete_ms": 17.407, "tail_ms": 202.47, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 1, "i": 3, "path": "direct", "api": "sdk", "total_ms": 222.048, "stdout_ms": 20.68, "complete_ms": 20.855, "tail_ms": 201.193, "exec_ms": 17}
+{"step": "probe", "grace": "default", "rep": 1, "i": 4, "path": "proxy", "api": "sdk", "total_ms": 216.673, "stdout_ms": 14.787, "complete_ms": 14.865, "tail_ms": 201.808, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 1, "i": 4, "path": "direct", "api": "http", "total_ms": 213.471, "stdout_ms": 12.471, "complete_ms": 12.488, "tail_ms": 200.983, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 1, "i": 4, "path": "direct", "api": "sdk", "total_ms": 213.616, "stdout_ms": 12.303, "complete_ms": 12.332, "tail_ms": 201.283, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 1, "i": 4, "path": "proxy", "api": "http", "total_ms": 217.754, "stdout_ms": 15.959, "complete_ms": 16.055, "tail_ms": 201.699, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 5, "path": "direct", "api": "http", "total_ms": 211.719, "stdout_ms": 10.944, "complete_ms": 11.021, "tail_ms": 200.699, "exec_ms": 9}
+{"step": "probe", "grace": "default", "rep": 1, "i": 5, "path": "direct", "api": "sdk", "total_ms": 213.69, "stdout_ms": 12.124, "complete_ms": 12.226, "tail_ms": 201.464, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 1, "i": 5, "path": "proxy", "api": "http", "total_ms": 221.375, "stdout_ms": 19.201, "complete_ms": 19.305, "tail_ms": 202.07, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 1, "i": 5, "path": "proxy", "api": "sdk", "total_ms": 223.199, "stdout_ms": 20.593, "complete_ms": 20.715, "tail_ms": 202.483, "exec_ms": 15}
+{"step": "probe", "grace": "default", "rep": 1, "i": 6, "path": "direct", "api": "sdk", "total_ms": 220.798, "stdout_ms": 19.59, "complete_ms": 19.73, "tail_ms": 201.068, "exec_ms": 17}
+{"step": "probe", "grace": "default", "rep": 1, "i": 6, "path": "proxy", "api": "http", "total_ms": 215.823, "stdout_ms": 13.438, "complete_ms": 13.635, "tail_ms": 202.187, "exec_ms": 10}
+{"step": "probe", "grace": "default", "rep": 1, "i": 6, "path": "proxy", "api": "sdk", "total_ms": 217.391, "stdout_ms": 15.484, "complete_ms": 15.587, "tail_ms": 201.804, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 6, "path": "direct", "api": "http", "total_ms": 215.185, "stdout_ms": 13.556, "complete_ms": 13.647, "tail_ms": 201.538, "exec_ms": 12}
+{"step": "probe", "grace": "default", "rep": 1, "i": 7, "path": "proxy", "api": "http", "total_ms": 219.265, "stdout_ms": 15.277, "complete_ms": 15.407, "tail_ms": 203.859, "exec_ms": 11}
+{"step": "probe", "grace": "default", "rep": 1, "i": 7, "path": "proxy", "api": "sdk", "total_ms": 223.417, "stdout_ms": 20.864, "complete_ms": 21.023, "tail_ms": 202.393, "exec_ms": 14}
+{"step": "probe", "grace": "default", "rep": 1, "i": 7, "path": "direct", "api": "http", "total_ms": 219.481, "stdout_ms": 18.591, "complete_ms": 18.615, "tail_ms": 200.866, "exec_ms": 17}
+{"step": "probe", "grace": "default", "rep": 1, "i": 7, "path": "direct", "api": "sdk", "total_ms": 213.319, "stdout_ms": 12.457, "complete_ms": 12.561, "tail_ms": 200.758, "exec_ms": 11}
+{"step": "shell", "grace": "default", "rep": 1, "i": 0, "total_ms": 205.251, "stdout_ms": 3.356, "complete_ms": 3.428, "tail_ms": 201.823, "exec_ms": 2}
+{"step": "shell", "grace": "default", "rep": 1, "i": 1, "total_ms": 211.249, "stdout_ms": 7.55, "complete_ms": 7.646, "tail_ms": 203.603, "exec_ms": 5}
+{"step": "shell", "grace": "default", "rep": 1, "i": 2, "total_ms": 214.525, "stdout_ms": 12.62, "complete_ms": 12.648, "tail_ms": 201.877, "exec_ms": 8}
+{"step": "checks", "grace": "default", "rep": 1, "ok": true}
+{"step": "killed", "grace": "default", "rep": 1}

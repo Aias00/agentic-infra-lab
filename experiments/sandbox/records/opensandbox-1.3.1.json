@@ -1,0 +1,420 @@
+{
+  "date": "2026-12-14",
+  "opensandbox": "1.3.1",
+  "kubernetes": "1.34.3",
+  "runtime": "gvisor",
+  "unit": "ms",
+  "foreground_python": [
+    {
+      "grace": "default",
+      "path": "proxy",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 218.496,
+        "complete_ms": 16.662,
+        "tail_ms": 201.829,
+        "exec_ms": 12.5
+      }
+    },
+    {
+      "grace": "default",
+      "path": "proxy",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 218.585,
+        "complete_ms": 16.351,
+        "tail_ms": 201.954,
+        "exec_ms": 12.0
+      }
+    },
+    {
+      "grace": "default",
+      "path": "direct",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 215.614,
+        "complete_ms": 14.007,
+        "tail_ms": 201.342,
+        "exec_ms": 12.0
+      }
+    },
+    {
+      "grace": "default",
+      "path": "direct",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 214.476,
+        "complete_ms": 13.379,
+        "tail_ms": 201.229,
+        "exec_ms": 11.0
+      }
+    },
+    {
+      "grace": "20ms",
+      "path": "proxy",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 35.52,
+        "complete_ms": 13.815,
+        "tail_ms": 21.655,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "20ms",
+      "path": "proxy",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 35.173,
+        "complete_ms": 14.17,
+        "tail_ms": 21.195,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "20ms",
+      "path": "direct",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 32.666,
+        "complete_ms": 11.758,
+        "tail_ms": 21.053,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "20ms",
+      "path": "direct",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 32.642,
+        "complete_ms": 11.433,
+        "tail_ms": 21.276,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "0ms",
+      "path": "proxy",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 14.389,
+        "complete_ms": 14.021,
+        "tail_ms": 0.372,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "0ms",
+      "path": "proxy",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 14.295,
+        "complete_ms": 14.008,
+        "tail_ms": 0.343,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "0ms",
+      "path": "direct",
+      "api": "sdk",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 11.893,
+        "complete_ms": 11.653,
+        "tail_ms": 0.237,
+        "exec_ms": 10.0
+      }
+    },
+    {
+      "grace": "0ms",
+      "path": "direct",
+      "api": "http",
+      "n": 16,
+      "median_ms": {
+        "total_ms": 11.954,
+        "complete_ms": 11.633,
+        "tail_ms": 0.249,
+        "exec_ms": 10.0
+      }
+    }
+  ],
+  "file_roundtrips": [
+    {
+      "path": "proxy",
+      "mib": 1,
+      "n": 6,
+      "put_median_ms": 7.823,
+      "get_median_ms": 6.281,
+      "verified": true
+    },
+    {
+      "path": "proxy",
+      "mib": 8,
+      "n": 6,
+      "put_median_ms": 22.252,
+      "get_median_ms": 19.158,
+      "verified": true
+    },
+    {
+      "path": "proxy",
+      "mib": 32,
+      "n": 6,
+      "put_median_ms": 98.791,
+      "get_median_ms": 62.593,
+      "verified": true
+    },
+    {
+      "path": "ingress",
+      "mib": 1,
+      "n": 6,
+      "put_median_ms": 4.837,
+      "get_median_ms": 2.265,
+      "verified": true
+    },
+    {
+      "path": "ingress",
+      "mib": 8,
+      "n": 6,
+      "put_median_ms": 19.947,
+      "get_median_ms": 7.051,
+      "verified": true
+    },
+    {
+      "path": "ingress",
+      "mib": 32,
+      "n": 6,
+      "put_median_ms": 126.362,
+      "get_median_ms": 29.594,
+      "verified": true
+    },
+    {
+      "path": "direct",
+      "mib": 1,
+      "n": 6,
+      "put_median_ms": 4.782,
+      "get_median_ms": 1.849,
+      "verified": true
+    },
+    {
+      "path": "direct",
+      "mib": 8,
+      "n": 6,
+      "put_median_ms": 18.879,
+      "get_median_ms": 6.267,
+      "verified": true
+    },
+    {
+      "path": "direct",
+      "mib": 32,
+      "n": 6,
+      "put_median_ms": 109.051,
+      "get_median_ms": 26.419,
+      "verified": true
+    }
+  ],
+  "printf_concurrency": [
+    {
+      "test": "concurrency",
+      "path": "proxy",
+      "count": 10,
+      "ok": 10,
+      "wall": 239.57,
+      "p50": 236.93650000000002,
+      "p95": 237.48,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "ingress",
+      "count": 10,
+      "ok": 10,
+      "wall": 232.563,
+      "p50": 231.1875,
+      "p95": 231.5,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "direct",
+      "count": 10,
+      "ok": 10,
+      "wall": 223.739,
+      "p50": 220.36200000000002,
+      "p95": 222.41,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "proxy",
+      "count": 50,
+      "ok": 50,
+      "wall": 431.032,
+      "p50": 390.3575,
+      "p95": 420.91,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "ingress",
+      "count": 50,
+      "ok": 50,
+      "wall": 326.652,
+      "p50": 306.1,
+      "p95": 315.78,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "direct",
+      "count": 50,
+      "ok": 50,
+      "wall": 305.258,
+      "p50": 293.6245,
+      "p95": 299.02,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "proxy",
+      "count": 100,
+      "ok": 100,
+      "wall": 574.448,
+      "p50": 435.70550000000003,
+      "p95": 552.92,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "ingress",
+      "count": 100,
+      "ok": 100,
+      "wall": 462.977,
+      "p50": 382.5685,
+      "p95": 436.58,
+      "errors": []
+    },
+    {
+      "test": "concurrency",
+      "path": "direct",
+      "count": 100,
+      "ok": 100,
+      "wall": 416.303,
+      "p50": 394.798,
+      "p95": 406.91,
+      "errors": []
+    }
+  ],
+  "concurrent_create": [
+    {
+      "cpu": "1",
+      "memory": "512Mi",
+      "batches": 2,
+      "concurrent": 3,
+      "first_command_ms": [
+        3237,
+        3255,
+        3261,
+        2706,
+        3705,
+        3705
+      ]
+    },
+    {
+      "cpu": "250m",
+      "memory": "256Mi",
+      "batches": 1,
+      "concurrent": 10,
+      "first_command_ms": [
+        3154,
+        3187,
+        3175,
+        3223,
+        3192,
+        3243,
+        3240,
+        3232,
+        3220,
+        3224
+      ]
+    }
+  ],
+  "network": [
+    200,
+    403,
+    "TimeoutError"
+  ],
+  "ttl35_http_status": 400,
+  "ttl60_pod_gone_s": 61.19,
+  "interrupted_append": {
+    "test": "interrupted-replay",
+    "before": 1,
+    "after": 2
+  },
+  "demos": [
+    {
+      "backend": "opensandbox",
+      "task": "photo",
+      "status": "done",
+      "prepared": {
+        "sandbox_ms": 2826,
+        "runtime_ms": 170,
+        "age_s": 6
+      },
+      "elapsed_ms": 5793,
+      "finished_by": "agent",
+      "attempts": 1,
+      "tools": [
+        "sandbox_command_run",
+        "image_edit_image",
+        "sandbox_command_run"
+      ],
+      "model": [
+        "hiroute-kubernetes-fixed-native"
+      ],
+      "calls": 4,
+      "successful_calls": 4,
+      "tokens": 4987,
+      "dimensions": [
+        1008,
+        672
+      ]
+    },
+    {
+      "backend": "opensandbox",
+      "task": "diagnose",
+      "status": "awaiting_confirmation",
+      "elapsed_ms": 8538,
+      "tools": [
+        "deployment",
+        "pods",
+        "events"
+      ],
+      "port": [
+        8081,
+        8080
+      ],
+      "sandbox_ms": 2833,
+      "model": [
+        "hiroute-kubernetes-fixed-native"
+      ],
+      "calls": 4,
+      "successful_calls": 3,
+      "tokens": null
+    }
+  ],
+  "demo_image_backend": "stub",
+  "controller_update_conflicts_observed": 17,
+  "leftover_test_pods": 0
+}

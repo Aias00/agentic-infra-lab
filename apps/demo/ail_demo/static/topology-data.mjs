@@ -14,7 +14,7 @@ function activityState(state) {
   return state === "done" ? "observed" : "attempted";
 }
 
-export function imageEvidence(job, trace) {
+export function imageEvidence(job, trace, gateway) {
   const edges = {};
   if (!job) return {edges};
   if (job.origin === "page") edges.entry = "observed";
@@ -30,7 +30,7 @@ export function imageEvidence(job, trace) {
     const key = row.label?.k;
     const state = httpState(row.status);
     if (key === "tl.turn") {
-      record(edges, "agent", state);
+      if (gateway !== "hiroute") record(edges, "agent", state);
       if (state === "observed") record(edges, "model", state);
     } else if (key === "tl.edit" || key === "tl.tool" || key === "tl.tool.any") {
       record(edges, key === "tl.edit" ? "imageTool" : "sandboxTool", state);
@@ -43,6 +43,7 @@ export function imageEvidence(job, trace) {
       record(edges, "provider", result);
     }
   }
+  modelUsageEvidence(edges, job.model_usage);
   return {edges, sandbox: job.sandbox_id, backend: job.backend, stub: job.backend_real === false};
 }
 
@@ -56,7 +57,7 @@ export function releaseEvidence(run) {
     const state = activityState(row.state);
     switch (row.kind) {
       case "model":
-        record(edges, "agent", state);
+        if (run.model_gateway !== "hiroute") record(edges, "agent", state);
         if (state === "observed") record(edges, "model", state);
         break;
       case "reader":
@@ -83,6 +84,7 @@ export function releaseEvidence(run) {
         break;
     }
   }
+  modelUsageEvidence(edges, run.model_usage);
   const endpoints = run.result ?? run.evidence?.endpoints;
   if (run.result?.http_status != null) record(edges, "checkout", httpState(run.result.http_status));
   return {
@@ -91,5 +93,36 @@ export function releaseEvidence(run) {
     // A completed rollout can have replaced the pods from the earlier diagnosis.
     pods: run.result ? run.result.pod_endpoints ?? [] :
       run.evidence?.pods?.pods ?? endpoints?.pod_endpoints ?? [],
+  };
+}
+
+// Keep configured backend metadata independent of evidence about completed calls.
+export function sandboxBackend(backend) {
+  return backend === "agent-sandbox" ? {
+    name: "Kubernetes Agent Sandbox", namespace: "ail-agent-sandbox",
+    resource: "SandboxClaim", provision: "Kubernetes API · SandboxClaim", execute: "sandboxd · gRPC / REST",
+  } : {
+    name: "OpenSandbox", namespace: "opensandbox", resource: "Pod",
+    provision: "OpenSandbox API", execute: "OpenSandbox executor",
+  };
+}
+
+// A completed relay observation proves the model call without inventing a span duration.
+function modelUsageEvidence(edges, calls = []) {
+  for (const call of calls) {
+    if (call.ok === true) record(edges, "model", "observed");
+    else if (call.ok === false) record(edges, "model", "failed");
+  }
+}
+
+export function agentHarness(harness) {
+  return harness === "pi" ? "Pi" : "DeepSeek Harness";
+}
+
+export function modelGateway(gateway, harness) {
+  return gateway === "hiroute" ? {
+    name: "HiRoute", request: `${agentHarness(harness)} → HiRoute → Model API`, direct: true,
+  } : {
+    name: "Model API", request: "Agentgateway → Model API", direct: false,
   };
 }

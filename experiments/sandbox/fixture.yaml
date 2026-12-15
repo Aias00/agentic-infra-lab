@@ -1,0 +1,96 @@
+# Temporary test client. The sandbox Pods get neither its credentials nor an API token.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-compare, namespace: ail-compare}
+rules:
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxclaims]
+  verbs: [create, get, delete]
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxwarmpools]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-compare, namespace: ail-compare}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-compare}
+subjects:
+- {kind: ServiceAccount, name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-compare, namespace: opensandbox}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-compare, namespace: opensandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-compare}
+subjects:
+- {kind: ServiceAccount, name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ail-compare, namespace: inference}
+spec:
+  podSelector:
+    matchLabels: {gateway.networking.k8s.io/gateway-name: inference-gateway}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: ail-compare}
+    ports: [{port: 3128, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: sandbox-isolation, namespace: ail-compare}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: opensandbox-system}
+      podSelector:
+        matchLabels: {app: ail-compare}
+    ports: [{port: 8080}, {port: 9090}]
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: inference}
+      podSelector:
+        matchLabels: {gateway.networking.k8s.io/gateway-name: inference-gateway}
+    ports: [{port: 3128, protocol: TCP}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ail-compare
+  namespace: opensandbox-system
+  labels: {app: ail-compare}
+spec:
+  activeDeadlineSeconds: 5400
+  restartPolicy: Never
+  serviceAccountName: ail-compare
+  nodeSelector: {agentic-infra-lab/gvisor: "true"}
+  containers:
+  - name: client
+    image: docker.io/library/ail-demo:dev
+    imagePullPolicy: Never
+    command: [sleep, "5300"]
+    securityContext: {runAsUser: 10001, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+    env:
+    - {name: GATEWAY, value: "GATEWAY_IP"}
+    - name: AIL_OPENSANDBOX_API_KEY
+      valueFrom: {secretKeyRef: {name: opensandbox-api-key, key: api-key}}

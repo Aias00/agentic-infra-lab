@@ -297,6 +297,9 @@ def build(settings: Settings, state: State, worker=None, telemetry=None, extra_r
                 return "the small model answered through the gateway"
 
             async def sandboxes() -> str:
+                if settings.sandbox_backend == "agent-sandbox":
+                    from .k8s_sandbox import health
+                    return await health(settings)
                 reply = await client.get(f"http://{settings.sandbox_domain}/health")
                 reply.raise_for_status()
                 return "OpenSandbox server healthy"
@@ -313,11 +316,17 @@ def build(settings: Settings, state: State, worker=None, telemetry=None, extra_r
                     raise RuntimeError("Prometheus did not answer")
                 return "Prometheus answers the gateway counters"
 
-            await asyncio.gather(probe("model", model), probe("sandbox", sandboxes), probe("tools", tools),
-                                 probe("metrics", metrics))
+            probes = [probe("sandbox", sandboxes), probe("tools", tools), probe("metrics", metrics)]
+            if settings.local_model:
+                probes.append(probe("model", model))
+            else:
+                checks["model"] = {"ok": None, "skipped": True, "ms": 0,
+                                   "detail": "External model not called by preflight; verify with an explicit job."}
+            await asyncio.gather(*probes)
         last = max(state.jobs.values(), key=lambda j: j.created, default=None)
         return JSONResponse({
-            "ok": all(c["ok"] for c in checks.values()), "checks": checks,
+            "ok": all(c["ok"] for c in checks.values() if not c.get("skipped")), "checks": checks,
+            "harness": settings.harness, "model_gateway": settings.model_gateway, "model": settings.model,
             "image_backend": state.backend_name, "image_backend_real": state.backend_real,
             "image_backend_mode": state.backend_mode,
             "tracing": bool(settings.jaeger_url), "busy": bool(state.running()),

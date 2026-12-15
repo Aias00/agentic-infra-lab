@@ -1,0 +1,20 @@
+{
+  "current": {
+    "openat": 2,
+    "fstat": 3,
+    "ioctl": 2,
+    "write": 1,
+    "close": 2,
+    "read": 2,
+    "unlinkat": 1
+  },
+  "latest": {
+    "openat": 2,
+    "fstat": 3,
+    "ioctl": 2,
+    "write": 1,
+    "close": 2,
+    "read": 2,
+    "unlinkat": 1
+  }
+}

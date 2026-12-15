@@ -1,0 +1,64 @@
+[
+  {
+    "log": "t2.log",
+    "calls": 800,
+    "empty_stdout": 6,
+    "exit_code_zero": 800,
+    "loss_slave_close_ms": {
+      "min": 601.275,
+      "median": 601.6535,
+      "max": 602.939
+    },
+    "success_slave_close_ms": {
+      "min": 0.005,
+      "median": 0.1345,
+      "max": 2.153
+    }
+  },
+  {
+    "log": "delayed.log",
+    "calls": 10,
+    "empty_stdout": 10,
+    "exit_code_zero": 10,
+    "loss_slave_close_ms": {
+      "min": 600.21,
+      "median": 600.856,
+      "max": 601.424
+    }
+  },
+  {
+    "log": "concurrent.log",
+    "calls": 10,
+    "empty_stdout": 0,
+    "exit_code_zero": 10
+  },
+  {
+    "log": "concurrent-stress.log",
+    "calls": 800,
+    "empty_stdout": 2,
+    "exit_code_zero": 800
+  },
+  {
+    "log": "early-delayed.log",
+    "calls": 10,
+    "empty_stdout": 0,
+    "exit_code_zero": 10
+  },
+  {
+    "log": "early-stress.log",
+    "calls": 800,
+    "empty_stdout": 0,
+    "exit_code_zero": 800
+  },
+  {
+    "log": "delayed-linux.log",
+    "calls": 10,
+    "empty_stdout": 0,
+    "exit_code_zero": 10,
+    "success_slave_close_ms": {
+      "min": 0.01,
+      "median": 0.0135,
+      "max": 0.026
+    }
+  }
+]

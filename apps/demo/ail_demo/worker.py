@@ -30,6 +30,8 @@ from .state import Job, State
 
 if TYPE_CHECKING:   # imported where it is used, so this module loads without the OpenSandbox SDK
     from .sandboxes import JobSandbox
+    from .k8s_sandbox import K8sSandbox
+    Sandbox = JobSandbox | K8sSandbox
 
 log = logging.getLogger("ail.worker")
 MAX_ATTEMPTS = 2
@@ -43,9 +45,9 @@ class Prepared:
     trace id the runtime was started with, which the job then takes as its own."""
     trace_id: str
     span_id: str
-    box: "JobSandbox | None" = None
+    box: "Sandbox | None" = None
     sandbox_ms: int = 0
-    runtime: agent.Runtime | None = None
+    runtime: agent.AgentRuntime | None = None
     made: float = 0.0
 
     @property
@@ -60,16 +62,24 @@ NEXT_FINISH = ("one step is left: call the sandbox tool with the command: finish
                "(it waits for the picture)")
 
 
+async def _release_box(box: Sandbox) -> None:
+    """A failed cleanup must not prevent slot release. Both managers enforce a TTL."""
+    try:
+        await box.destroy()
+    except Exception as exc:
+        log.warning("Sandbox cleanup failed (%s). Expiry remains enabled.", type(exc).__name__)
+
+
 class Worker:
     def __init__(self, settings: Settings, state: State, backend: ImageBackend, tele: telemetry.Telemetry,
                  model_proxy: ModelProxy | None = None) -> None:
         self.settings, self.state, self.backend, self.telemetry = settings, state, backend, tele
         self.model_proxy = model_proxy
-        self.sandboxes: dict[str, JobSandbox] = {}
+        self.sandboxes: dict[str, Sandbox] = {}
         self._prepared: asyncio.Task[Prepared] | None = None
         self._busy = 0
         self._exports: set[asyncio.Task] = set()   # spans on their way to the trace store
-        self._extra: dict[str, agent.Runtime] = {}   # runtimes started inside a job, by job id
+        self._extra: dict[str, agent.AgentRuntime] = {}   # runtimes started inside a job, by job id
 
     async def run_forever(self) -> None:
         slots = asyncio.Semaphore(self.settings.max_concurrent_jobs)
@@ -94,17 +104,17 @@ class Worker:
             self._prepared = asyncio.create_task(self._make_prepared())
 
     async def _make_prepared(self) -> Prepared:
-        from .sandboxes import JobSandbox
+        from .sandboxes import job_sandbox
         ready = Prepared(trace_id=secrets.token_hex(16), span_id=telemetry.new_span_id())
-        box, started = JobSandbox(self.settings), time.monotonic()
+        box, started = job_sandbox(self.settings), time.monotonic()
         try:
             sandbox_id = await box.create()
             await self._connect(sandbox_id, None)
             ready.box, ready.sandbox_ms = box, int((time.monotonic() - started) * 1000)
         except Exception as exc:
             log.warning("preparing a sandbox ahead failed (%s); the next job creates its own", str(exc)[:120])
-            await box.destroy()
-        runtime = agent.Runtime(self.settings, f"runtime-{ready.span_id}", ready.traceparent, model_proxy=self.model_proxy)
+            await _release_box(box)
+        runtime = agent.new_runtime(self.settings, f"runtime-{ready.span_id}", ready.traceparent, model_proxy=self.model_proxy)
         try:
             ready.runtime = await runtime.start()
         except Exception as exc:
@@ -119,7 +129,7 @@ class Worker:
         if ready.runtime:
             await ready.runtime.close()
         if ready.box:
-            await ready.box.destroy()
+            await _release_box(ready.box)
 
     async def _take_prepared(self) -> Prepared | None:
         task, self._prepared = self._prepared, None
@@ -206,9 +216,9 @@ class Worker:
         # The clock starts here: waiting for what is still being prepared is part of the job.
         job.status, job.started_ns, job.started = "running", telemetry.now_ns(), time.monotonic()
         job.backend, job.backend_real, job.mode = self.backend.name, self.backend.real, self.backend.mode
-        from .sandboxes import JobSandbox
-        box: JobSandbox | None = None
-        runtime: agent.Runtime | None = None
+        from .sandboxes import job_sandbox
+        box: Sandbox | None = None
+        runtime: agent.AgentRuntime | None = None
         watcher: asyncio.Task | None = None
 
         async def take_and_fill() -> None:
@@ -218,7 +228,7 @@ class Worker:
                 # The runtime was started with this trace id, so the job is that trace.
                 job.trace_id, job.span_id = ready.trace_id, ready.span_id
                 runtime = ready.runtime
-            box = ready.box if ready and ready.box else JobSandbox(self.settings)
+            box = ready.box if ready and ready.box else job_sandbox(self.settings)
             self.sandboxes[job.id] = box
             await self._prepare(job, box, ready)
 
@@ -252,7 +262,7 @@ class Worker:
             for open_runtime in {runtime, self._extra.pop(job.id, None)} - {None}:
                 await open_runtime.close()
             if box:
-                await box.destroy()
+                await _release_box(box)
             job.photo = b""
             # The job's root span has the id the harness sends as the parent of every model
             # and tool call, so the gateway's spans hang under it: one request, one trace.
@@ -268,7 +278,7 @@ class Worker:
                 # Only now, so that a pod starting does not take the processor from a job.
                 self._prepare_ahead()
 
-    async def _prepare(self, job: Job, box: JobSandbox, ready: Prepared | None) -> None:
+    async def _prepare(self, job: Job, box: Sandbox, ready: Prepared | None) -> None:
         if ready and ready.box:
             job.prepared = {"sandbox_ms": ready.sandbox_ms, "runtime_ms": ready.runtime.start_ms if ready.runtime else None,
                             "age_s": int(time.monotonic() - ready.made)}
@@ -292,7 +302,7 @@ class Worker:
         await box.put("/work/in.jpg", job.photo)
         await self._connect(job.sandbox_id, job.traceparent)
 
-    async def _agent(self, job: Job, box: JobSandbox, runtime: agent.Runtime | None) -> agent.Runtime | None:
+    async def _agent(self, job: Job, box: Sandbox, runtime: agent.AgentRuntime | None) -> agent.AgentRuntime | None:
         """Returns the runtime that is open at the end, for the caller to close."""
         loop = asyncio.get_running_loop()
 
@@ -306,7 +316,7 @@ class Worker:
         while job.attempts < MAX_ATTEMPTS and job.edit_task is None:
             job.attempts += 1
             if runtime is None:   # nothing was prepared, or this is the second attempt
-                runtime = agent.Runtime(self.settings, f"{job.id}-{job.attempts}", job.traceparent,
+                runtime = agent.new_runtime(self.settings, f"{job.id}-{job.attempts}", job.traceparent,
                                         model_proxy=self.model_proxy)
                 self._extra[job.id] = runtime   # closed by run_job whatever happens here
                 try:   # starting it includes a model turn: under the same limit as the agent's work
@@ -352,7 +362,7 @@ class Worker:
             job.finish_called = True
         self.state.publish()
 
-    async def _watch(self, job: Job, box: JobSandbox) -> None:
+    async def _watch(self, job: Job, box: Sandbox) -> None:
         """Shows the picture as soon as the last sandbox step has written it, without
         waiting for the agent's closing word."""
         while not job.finish_called:
@@ -373,7 +383,7 @@ class Worker:
         job.status = "done"
         self.state.publish()
 
-    async def _collect(self, job: Job, box: JobSandbox, watcher: asyncio.Task) -> None:
+    async def _collect(self, job: Job, box: Sandbox, watcher: asyncio.Task) -> None:
         if job.status == "done":
             return
         if job.finish_called:
@@ -450,7 +460,7 @@ class Worker:
             return {"ok": False, "error": job.edit_error or "the edit failed", "next": NEXT_FINISH}
         return None
 
-    async def _edit(self, job: Job, box: JobSandbox, source: bytes, prompt: str) -> None:
+    async def _edit(self, job: Job, box: Sandbox, source: bytes, prompt: str) -> None:
         started, started_ns = time.monotonic(), telemetry.now_ns()
         what = {"stub": " (STUB, no image model)", "reimagine": " (re-imagined from a description, not an edit)"}
         span = {"id": telemetry.new_span_id(), "parent": job.span_id, "start_ns": started_ns,
@@ -575,8 +585,8 @@ class Worker:
                  "denied_before": None, "denied_after": None, "receiver_before": self.state.drop_hits}
         self.state.drill = drill
         self.state.publish()
-        from .sandboxes import JobSandbox
-        box, started_ns, began = JobSandbox(self.settings), telemetry.now_ns(), time.monotonic()
+        from .sandboxes import job_sandbox
+        box, started_ns, began = job_sandbox(self.settings), telemetry.now_ns(), time.monotonic()
         try:
             drill["denied_before"] = (await self.telemetry.counters())["egress_denied"]
             began = time.monotonic()
@@ -601,7 +611,7 @@ class Worker:
             drill["status"], drill["output"] = "failed", str(exc)[:300]
         finally:
             drill["total_ms"] = int((time.monotonic() - began) * 1000)
-            await box.destroy()
+            await _release_box(box)
             await self.telemetry.export(trace_id, [{"id": span_id, "name": "demo app: egress drill",
                                                     "start_ns": started_ns, "end_ns": telemetry.now_ns()}])
             self.state.publish()

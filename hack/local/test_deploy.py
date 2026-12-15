@@ -7,6 +7,7 @@ its Secrets in memory.
 import base64
 import json
 import os
+import subprocess
 import sys
 import unittest
 import unittest.mock
@@ -16,6 +17,8 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True     # hack/__pycache__ holds a tracked file that imports would rewrite
 import deploy  # noqa: E402
+import kind_hiroute  # noqa: E402
+import yaml  # noqa: E402
 
 AGENT = json.dumps({"key": "the-agent-key", "metadata": {"role": "agent"}})
 OPERATOR = json.dumps({"key": "the-operator-key", "metadata": {"role": "operator"}})
@@ -134,6 +137,168 @@ class DemoAppSecret(unittest.TestCase):
         self.assertIn("inference/mcp-api-keys", str(stopped.exception))
         self.assertEqual(cluster_.written, [])
         self.assertEqual(cluster_.secrets["demo"]["demo-app"]["mcp-agent"], "what stood before")
+
+
+class KindHiRoute(unittest.TestCase):
+    def test_harness_images_preserve_the_model_and_sandbox_selection(self):
+        for harness in ("pi", "deepseek"):
+            for backend in ("opensandbox", "agent-sandbox"):
+                with self.subTest(harness=harness, backend=backend), unittest.mock.patch.dict(
+                        os.environ, AIL_HARNESS=harness, AIL_SANDBOX_BACKEND=backend):
+                    for path in ("components/demo/manifests/demo-app.yaml", kind_hiroute.RELEASE):
+                        for doc in yaml.safe_load_all(kind_hiroute.render(path, None)):
+                            if doc["kind"] != "Deployment":
+                                continue
+                            name = doc["metadata"]["name"]
+                            pod = doc["spec"]["template"]["spec"]
+                            app = pod["containers"][0]
+                            env = {entry["name"]: entry for entry in app.get("env", [])}
+                            if name not in kind_hiroute.MODEL_CLIENTS:
+                                self.assertNotIn("AIL_HARNESS", env)
+                                self.assertNotIn(":pi-", app["image"])
+                                continue
+                            self.assertEqual(env["AIL_HARNESS"]["value"], harness)
+                            self.assertEqual(env["AIL_MODEL_GATEWAY"]["value"], "hiroute")
+                            self.assertEqual(env["AIL_SANDBOX_BACKEND"]["value"], backend)
+                            tag = f"pi-{backend}" if harness == "pi" else (
+                                "agent-sandbox" if backend == "agent-sandbox" else "dev")
+                            self.assertEqual(app["image"], f"docker.io/library/ail-demo:{tag}")
+                            self.assertEqual(pod["automountServiceAccountToken"], backend == "agent-sandbox")
+
+    def test_harness_switch_renders_only_the_two_agent_clients(self):
+        environment = {**os.environ, "AIL_MODEL_GATEWAY": "hiroute", "AIL_HARNESS": "pi",
+                       "AIL_SANDBOX_BACKEND": "opensandbox"}
+        rendered = subprocess.run([sys.executable, "-B", str(Path(kind_hiroute.__file__)), "harness"],
+                                  env=environment, capture_output=True, text=True, check=True).stdout
+        docs = list(yaml.safe_load_all(rendered))
+        self.assertEqual({(doc["kind"], doc["metadata"]["name"]) for doc in docs},
+                         {("Deployment", name) for name in kind_hiroute.MODEL_CLIENTS})
+        self.assertEqual(len(docs), 2)
+
+    def test_unknown_harness_is_rejected(self):
+        with unittest.mock.patch.dict(os.environ, AIL_HARNESS="unknown"):
+            with self.assertRaises(SystemExit):
+                kind_hiroute.render("components/demo/manifests/demo-app.yaml", None)
+
+    def test_external_route_and_demos(self):
+        model = "gpt-test"
+        selected = kind_hiroute.Route(model)
+        gateway = kind_hiroute.render("profiles/local/manifests/gateway.yaml", selected)
+        routes = {r["metadata"]["name"]: r["spec"] for r in yaml.safe_load_all(gateway)
+                  if r["kind"] == "AgentgatewayModel"}
+        self.assertEqual(set(routes), {"lab-model", "image-edit"})
+        route = routes["lab-model"]
+        self.assertEqual(route["match"], {"model": model})
+        self.assertEqual(route["baseURL"], "http://hiroute-gateway.hiroute-validation.svc.cluster.local:8317/v1")
+        self.assertEqual(route["policies"]["auth"], {"secretRef": {"name": "hiroute-api"}})
+        self.assertEqual(routes["image-edit"]["match"], {"model": "image-edit"})
+        for path, target in (("components/demo/manifests/demo-app.yaml", "demo-app"),
+                             (kind_hiroute.RELEASE, "release-console")):
+            text = kind_hiroute.render(path, selected, keep_checkout=True)
+            self.assertNotIn("cp-0", text)
+            self.assertNotIn("hiroute-api", text)
+            pods = {obj["metadata"]["name"]: obj["spec"]["template"]["spec"]
+                    for obj in yaml.safe_load_all(text) if obj["kind"] == "Deployment"}
+            self.assertNotIn("checkout", pods)
+            env = pods[target]["containers"][0]["env"]
+            self.assertEqual([e["value"] for e in env if e["name"] == "AIL_MODEL"], [model])
+
+    def test_direct_hiroute_only_mounts_in_model_clients(self):
+        with unittest.mock.patch.dict(os.environ, AIL_MODEL_GATEWAY="hiroute"):
+            route = kind_hiroute.route()
+            self.assertIsNone(route)
+            rendered = kind_hiroute.render("profiles/local/manifests/gateway.yaml", route)
+            self.assertNotIn("lab-model", rendered)
+            self.assertIn("inference-gateway", rendered)
+            for path in ("components/demo/manifests/demo-app.yaml", kind_hiroute.RELEASE):
+                for obj in yaml.safe_load_all(kind_hiroute.render(path, route)):
+                    if obj["kind"] != "Deployment":
+                        continue
+                    if obj["metadata"]["name"] not in ("demo-app", "release-console"):
+                        self.assertNotIn(kind_hiroute.DIRECT_SECRET, str(obj))
+                        continue
+                    pod = obj["spec"]["template"]["spec"]
+                    app = pod["containers"][0]
+                    env = {e["name"]: e for e in app["env"]}
+                    self.assertEqual(env["AIL_MODEL_GATEWAY"]["value"], "hiroute")
+                    self.assertEqual(env["AIL_MODEL"]["valueFrom"]["secretKeyRef"]["key"], "model")
+                    self.assertIn({"name": "hiroute", "mountPath": "/var/run/ail-hiroute", "readOnly": True},
+                                  app["volumeMounts"])
+                    self.assertIn({"name": "hiroute", "secret": {"secretName": kind_hiroute.DIRECT_SECRET}},
+                                  pod["volumes"])
+
+    def test_shared_gateway_limits_ingress(self):
+        docs = yaml.safe_load_all(kind_hiroute.render("profiles/local/manifests/gateway.yaml",
+                                                     kind_hiroute.Route("test")))
+        policy = next(d for d in docs if d["kind"] == "NetworkPolicy")
+        self.assertEqual(policy["metadata"]["namespace"], "inference")
+        spec = policy["spec"]
+        self.assertEqual(spec["podSelector"]["matchLabels"]["gateway.networking.k8s.io/gateway-name"],
+                         "inference-gateway")
+        allowed = {}
+        for rule in spec["ingress"]:
+            for peer in rule["from"]:
+                ns = peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
+                allowed[ns] = [entry["port"] for entry in rule.get("ports", [])]
+        self.assertEqual(allowed, {"demo": [], "opensandbox": [3128], "monitoring": ["metrics"]})
+
+    def test_sandbox_switch_is_scoped_to_the_control_clients(self):
+        for backend in ("opensandbox", "agent-sandbox"):
+            with unittest.mock.patch.dict(os.environ, AIL_SANDBOX_BACKEND=backend):
+                selected = kind_hiroute.Route("test-model")
+                for path in ("components/demo/manifests/demo-app.yaml", kind_hiroute.RELEASE):
+                    for doc in yaml.safe_load_all(kind_hiroute.render(path, selected)):
+                        if doc["kind"] != "Deployment":
+                            continue
+                        name = doc["metadata"]["name"]
+                        pod = doc["spec"]["template"]["spec"]
+                        app = pod["containers"][0]
+                        env = {e["name"]: e for e in app.get("env", [])}
+                        if name not in kind_hiroute.CLIENTS:
+                            self.assertNotIn("AIL_SANDBOX_BACKEND", env)
+                            continue
+                        self.assertEqual(env["AIL_SANDBOX_BACKEND"]["value"], backend)
+                        self.assertEqual(pod["automountServiceAccountToken"], backend == "agent-sandbox")
+                        if backend == "agent-sandbox":
+                            self.assertNotIn("OPEN_SANDBOX_API_KEY", env)
+                            self.assertNotIn("AIL_OPENSANDBOX_API_KEY", env)
+                            self.assertTrue(app["image"].endswith(":agent-sandbox"))
+                            if name == "opensandbox-mcp":
+                                self.assertEqual(pod["serviceAccountName"], "ail-claim-reader")
+                                self.assertIn("ail_demo.k8s_mcp", app["command"])
+                        else:
+                            self.assertEqual(pod["serviceAccountName"], "default")
+                            self.assertTrue(app["image"].endswith(":dev"))
+
+    def test_model_must_be_explicit(self):
+        for model in ("", "*", "qwen3-4b", "image-edit", "bad model"):
+            with self.subTest(model=model), unittest.mock.patch.dict(os.environ, AIL_MODEL=model):
+                with self.assertRaises(SystemExit):
+                    kind_hiroute.route()
+
+    def test_external_override_is_bound_to_its_endpoint(self):
+        conf = unittest.mock.Mock()
+        conf.read_text.return_value = json.dumps({"model": "group/example", "baseURL": "https://example.org/v1/"})
+        with unittest.mock.patch.object(kind_hiroute, "CONFIG", conf), unittest.mock.patch.dict(os.environ, {}, clear=True):
+            selected = kind_hiroute.route()
+            self.assertEqual(selected.model, "group/example")
+            self.assertEqual(selected.base_url, "https://example.org/v1")
+            route = kind_hiroute.render("profiles/local/manifests/gateway.yaml", selected)
+            self.assertIn(selected.secret, route)
+            self.assertNotIn("hiroute-api", route)
+            self.assertNotEqual(selected.secret, kind_hiroute.Route("group/example", "https://other.example/v1").secret)
+            os.environ["AIL_MODEL"] = "alternate"
+            self.assertEqual(kind_hiroute.route().secret, "hiroute-api")
+        for url in ("http://unsafe.example/v1", "https://user@example.org", "https://example.org/?key=test"):
+            with self.assertRaises(SystemExit):
+                kind_hiroute.Route("group/example", url)
+
+    def test_shared_cluster_never_forces_apply(self):
+        for shared in (True, False):
+            client = deploy.Cluster("unused", shared=shared)
+            with unittest.mock.patch.object(client, "run") as run:
+                client.apply("kind: Namespace\nmetadata: {name: demo}")
+                self.assertEqual("--force-conflicts" in run.call_args.args, not shared)
 
 
 if __name__ == "__main__":

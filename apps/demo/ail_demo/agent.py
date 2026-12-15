@@ -1,7 +1,7 @@
-"""The agent loop: the DeepSeek Harness, through its SDK (docs/demo.md, section 2).
+"""Agent prompts, runtime selection and the DeepSeek Harness SDK adapter.
 
-One runtime process per job (class Runtime). It is started with a generated patch that
-  - points the model provider and the one MCP server at Agentgateway, each with the job's
+DeepSeek Harness starts one process per job with a generated patch that
+  - points the model provider at the local relay and the MCP server at Agentgateway, each with the job's
     `traceparent`, so that every model and tool call of the job lands in the job's trace;
   - removes the harness's own tools (shell, files, web, subagents, ...): the agent has
     only what the gateway's /mcp endpoint offers;
@@ -15,6 +15,7 @@ import logging
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING
 
 import yaml
 
@@ -60,8 +61,15 @@ def persona(settings: Settings) -> str:
     return PERSONA.format(sandbox=SANDBOX_TOOL, image=IMAGE_TOOL, hint=hint)
 
 
+def model_prompt(settings: Settings, prompt: str) -> str:
+    """Keep Qwen's thinking switch out of other providers' prompts."""
+    return prompt if settings.local_model else prompt.replace(" /no_think", "")
+
+
 def build_patch(settings: Settings, traceparent: str, *, system_prompt: str | None = None,
                 mcp_path: str = "/mcp", model_url: str | None = None) -> list[dict]:
+    if settings.model_gateway == "hiroute" and not model_url:
+        raise ValueError("Direct HiRoute requires the local model relay")
     gateway = settings.gateway_url.rstrip("/")
     patch: list[dict] = [
         {"id": "agent-default-model", "config": {"provider": "gateway", "model": settings.model}},
@@ -70,7 +78,7 @@ def build_patch(settings: Settings, traceparent: str, *, system_prompt: str | No
             "headers": {"traceparent": traceparent},
             "models": [{"id": settings.model, "contextWindow": 8192, "maxTokens": 256}]}}}},
         {"id": "system-prompt", "config": {"includeHarnessIdentity": False, "includeRuntimeContext": False,
-                                           "personaPrefix": system_prompt if system_prompt is not None else persona(settings)}},
+                                           "personaPrefix": model_prompt(settings, system_prompt if system_prompt is not None else persona(settings))}},
         {"insert": [{"id": "mcp-tools", "name": "@deepseek-ai/dsh-mcp-client", "config": {
             "transport": "streamable-http", "serverName": SERVER, "url": f"{gateway}{mcp_path}",
             "headers": {"Authorization": f"Bearer {settings.mcp_agent_key}", "traceparent": traceparent},
@@ -87,7 +95,7 @@ def task(settings: Settings, instruction: str, sandbox_id: str, job_id: str) -> 
     if settings.max_concurrent_jobs > 1:   # with one job at a time the image tool finds the job itself
         lines.append(f"job_id: {job_id} (pass it to the image tool)")
     lines.append(f"sandbox_id: {sandbox_id}")
-    return "\n".join(lines + [f"Instruction: {instruction} /no_think"])
+    return model_prompt(settings, "\n".join(lines + [f"Instruction: {instruction} /no_think"]))
 
 
 WARM_UP = "There is no job yet. Do not call any tool. Answer with the one word: ready /no_think"
@@ -118,6 +126,13 @@ def tool_step(event: dict) -> dict | None:
     return {"tool": str(data.get("name", "?")).removeprefix(f"mcp__{SERVER}__"),
             "detail": str(arguments.get("command") or arguments.get("prompt") or "")[:200]
                       + (" (in the background)" if arguments.get("background") is True else "")}
+
+
+def new_runtime(settings: Settings, name: str, traceparent: str, **kwargs) -> AgentRuntime:
+    if settings.harness == "pi":
+        from .pi_runtime import PiRuntime
+        return PiRuntime(settings, name, traceparent, **kwargs)
+    return Runtime(settings, name, traceparent, **kwargs)
 
 
 class Runtime:
@@ -164,7 +179,7 @@ class Runtime:
         # call, and the model server has to read the system prompt and the tool list once
         # (about 1200 tokens, 3 s). One turn in a session of its own pays for both ahead
         # of the job. The job gets a fresh session: nothing of this is in its context.
-        if self.warm_up:
+        if self.warm_up and self.settings.local_model:
             self.harness.start_session().run(WARM_UP)
         self.session = self.harness.start_session()
         self.started_at = time.monotonic()
@@ -193,7 +208,8 @@ class Runtime:
         if needs_reminder(seen):
             if on_step:
                 on_step({"tool": "reminder", "detail": "the agent stopped before the last step and was reminded"})
-            reply = self.session.run(REMINDER.format(sandbox_id=sandbox_id), on_notification=observe).final_response
+            reply = self.session.run(model_prompt(self.settings, REMINDER.format(sandbox_id=sandbox_id)),
+                                     on_notification=observe).final_response
         log.info("runtime %s: session events by type: %s", self.name, dict(sorted(kinds.items())))
         return reply
 
@@ -208,6 +224,8 @@ class Runtime:
         some minutes without a request the model server answers slowly (measured after 12
         idle minutes: 4 s to read 100 tokens instead of 0.3 s), and this keeps it awake
         with the very prompt the job will start with."""
+        if not self.settings.local_model:
+            return
         await asyncio.get_running_loop().run_in_executor(
             self._thread, lambda: self.harness.start_session().run(WARM_UP))
 
@@ -235,7 +253,7 @@ class Runtime:
                     on_step(event)
 
         def run() -> str:
-            return self.session.run(prompt, on_notification=observe).final_response
+            return self.session.run(model_prompt(self.settings, prompt), on_notification=observe).final_response
 
         return await self._tracked(run, on_model=on_model)
 
@@ -251,3 +269,8 @@ class Runtime:
             self._model_proxy.sessions.pop(self._model_session, None)
         self._thread.shutdown(wait=False)
         self._patch.unlink(missing_ok=True)
+
+
+if TYPE_CHECKING:
+    from .pi_runtime import PiRuntime
+    AgentRuntime = Runtime | PiRuntime

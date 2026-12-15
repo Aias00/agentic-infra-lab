@@ -31,6 +31,72 @@ make demo PROFILE=local
 
 如需 Jaeger，执行 `make deploy PROFILE=local TRACING=on` 和 `make verify PROFILE=local TRACING=on`。
 
+## 在已有 Kind 集群上使用 HiRoute
+
+2026-12-14，在 ARM64 Kind 集群 `hiroute-k8s`（Kubernetes v1.34.3）上，BusyBox Pod 返回了 `4.19.0-gvisor`。应用沙箱网络策略前可访问 HiRoute 就绪接口，应用后直连同一地址超时。该集群已部署 Agentgateway、OpenSandbox、llm-d 模拟路由和监控组件。
+
+[kind-hiroute.sh](../hack/local/kind-hiroute.sh) 指定 Docker 上下文 `colima-hiroute-k8s`，为该集群生成临时 kubeconfig。它要求已有 [gVisor RuntimeClass](../components/gvisor/manifests/runtimeclass.yaml)，且标记的工作节点已安装固定版本的 runsc、shim 和 gvisor-bin。实测节点使用 containerd 配置 v2，在 `plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc` 下新增 `runtime_type = "io.containerd.runsc.v1"`，默认仍为 runc。重建 Kind 节点后需重新安装。
+
+```sh
+hack/local/kind-hiroute.sh check
+# 使用 HiRoute 时设置 AIL_MODEL，使用 model.json 时不设置。
+hack/local/kind-hiroute.sh render
+```
+
+`render` 输出适配后的网关和演示清单。同一脚本的 `bootstrap` 会创建 Local 命名空间和集群级 Gateway API CRD。随后在 `inference` 中提供专用 Secret `hiroute-api`，字段 `Authorization` 存放完整的 Bearer 请求头值。`deploy` 构建并导入镜像，使用 standard 存储类部署 Local。Kind 默认使用 `public.ecr.aws/docker/library/python:3.12-slim` 构建，可通过 `AIL_BASE_IMAGE` 覆盖。`load-image` 可通过 containerd 向各运行中的工作节点导入已构建的演示镜像。可选的 `release` 安装发布排障演示。`demo` 将公共监听器转发到本机回环地址的 8088 端口。Kind 入口跳过 PowerContext、Qwen 和 OrbStack 生命周期操作。
+
+默认情况下，两个演示都通过 Agentgateway 访问 `http://hiroute-gateway.hiroute-validation.svc.cluster.local:8317/v1`。模型授权需支持流式 Chat Completions 和工具调用。发送提示词或发布证据前，先确认上游服务和数据使用规则。外部模型跳过预热及预检中的模型请求，实际任务仍可能计费。图片编辑单独配置。
+
+如需临时直连兼容 OpenAI 的服务，在 Git 忽略的 `.out/kind/model.json` 中只设置 `baseURL` 和 `model` 两个字符串。地址应为服务的 HTTPS API 前缀，例如 `https://api.example.org/v1`。运行 `python3 hack/local/kind_hiroute.py secret-name` 查看该地址对应的 Secret 名称。在 `inference` 中以该名称提供 `Authorization` 字段。密钥不要写入 JSON。更换地址会切换 Secret 引用。显式设置 `AIL_MODEL` 会切回集群内的 HiRoute 和它的专用 Secret。重新部署后生效。
+
+保持 `hack/local/kind-hiroute.sh demo` 运行，在另一个终端执行 `hack/local/kind-hiroute.sh verify`。它检查部署、网关和页面预检，报告发布演示的当前状态，不调用外部模型。共享集群中的网关入站策略允许演示应用访问，沙箱只能连代理端口，监控组件只能抓取指标。
+
+2026-12-14，两个演示都经过集群内的 Agentgateway 调用临时上游，未经过 HiRoute。合成测试图由 Agent 一次完成，图片后端生成占位图。发布演示读取了 Deployment、Pod 和事件，沙箱确认就绪探针端口不匹配，控制台进入等待确认状态。沙箱代理检查分别得到 HTTP 200 和 403，直连被阻止。Prometheus 的 27 个目标均正常，Grafana 健康检查返回 HTTP 200。此次安装没有启用 Jaeger 和 PowerContext。节点拉取部分镜像超时后，在 Mac 上下载了指定版本的 arm64 镜像并导入节点，OpenSandbox 使用上游阿里云镜像源。
+
+### 两个演示直连 HiRoute
+
+在已有 Kind 实验环境中，`model hiroute` 将两个应用的模型请求直接发往 HiRoute 的 `/v1/chat/completions`。页面入口、MCP 鉴权、工具和沙箱出站仍由 Agentgateway 提供。应用不自动回退到其他模型。切换会重启两个控制台并清空临时任务状态。
+
+在 `demo` 命名空间准备专用 Secret `ail-hiroute-direct`，包含 Pod 可访问的 `baseURL`（以 `/v1` 结尾）、`model` 和完整的 `Authorization` 请求头值。Pod 的回环地址指向 Pod 自身。优先使用 HTTPS，HTTP 仅用于受信任的私有网络。只有两个控制台挂载该 Secret，更新密钥后需要重启控制台。切换结果保存在 Git 忽略的 `.out/kind/model-gateway`。
+
+```sh
+hack/local/kind-hiroute.sh model hiroute
+hack/local/kind-hiroute.sh verify
+# 恢复原先配置的 Agentgateway 模型路由
+hack/local/kind-hiroute.sh model agentgateway
+```
+
+2026-12-14，HiRoute 对 Harness 的 `store: false` 返回 HTTP 400。直连模式仅省略该默认字段，实际留存行为取决于上游配置。一次合成照片任务和一次发布诊断共完成 7 次模型调用，Agentgateway 日志未出现模型请求。照片后端使用占位实现，发布诊断止于人工确认。预检本身跳过外部模型。
+
+### 两个演示切换到 Pi
+
+在 ARM64 Kind 实验环境中，确认两个演示均已安装且空闲后执行下列命令。切换会重新构建并重启两个控制台，清空内存中的任务结果。模型网关、MCP 路由、沙箱管理器和 checkout 工作负载保持不变。选择保存在 `.out/kind/harness`，新安装默认使用 DeepSeek Harness。
+
+```sh
+hack/local/kind-hiroute.sh harness pi
+hack/local/kind-hiroute.sh verify
+# 切回原来的运行时
+hack/local/kind-hiroute.sh harness deepseek
+```
+
+客户端镜像增加 Node 24.19.0 和官方 Pi Agent Core、Pi AI 0.83.0。构建需要 npm 和 npm 仓库访问权限。[Pi 进程](../apps/demo/ail_demo/pi.mjs)管理对话和工具循环。[Python 适配器](../apps/demo/ail_demo/pi_runtime.py)保管凭据，从 Agentgateway 获取工具并校验每次调用的任务范围。Pi 不启用 CLI 工具，不继承父进程的环境变量，启动时不请求模型。两个演示的状态接口均返回 `harness`。构建后可执行 `node --test apps/demo/tests/test_pi.mjs`，用模拟的流式响应测试真实 Pi 运行时。
+
+2026-12-14，Pi 通过 HiRoute、Agentgateway 和 OpenSandbox 加 gVisor 完成合成照片任务，图片后端使用占位实现。发布演示验证了探针端口不匹配，停在人工确认前。测试期间还观察到 HiRoute 流式响应中断。只读诊断对每条提示最多恢复一次，保留已完成的工具结果。额外的模型调用可能产生费用。照片流程不使用这项重试。最终测试中，一次诊断因连续两次断流失败。重新发起诊断后，Pi 从一次断流中恢复，未重复读取 Deployment，最终进入等待确认状态。
+
+### 切换两个演示的沙箱管理器
+
+2026-12-14，Kind 上验证了以下双向切换。先部署两个演示和 [Kubernetes Agent Sandbox v1.0.12](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) 的扩展控制器，确保 gVisor 节点能使用同版本的 sandboxd 镜像。客户端镜像需要本机的 protoc 36.2、pip 和仓库实验使用的 ARM64 gRPC 依赖。默认 OpenSandbox 镜像不添加这些依赖。
+
+```sh
+hack/local/kind-hiroute.sh sandbox agent-sandbox
+hack/local/kind-hiroute.sh verify
+hack/local/kind-hiroute.sh sandbox opensandbox
+```
+
+切换时保持入口转发运行。该操作重建客户端镜像，重启两个控制台及沙箱 MCP 服务，清空内存中的演示状态。先等任务结束。命令保留模型路由、网关鉴权和 checkout 探针配置。预热实例归各管理器回收，未被立即清理的实例最多保留 30 分钟。后续完整部署默认使用 OpenSandbox。
+
+在 `ail-agent-sandbox` 命名空间中，两个控制台使用专用服务账号申请和回收 Claim。MCP 端只可按名称读取 Claim，且只接受照片任务的预定命令。沙箱不挂载服务账号令牌，只能通过 3128 端口出站。控制台显示当前后端，实测数据见[实验报告](../experiments/README.zh.md)。
+
 ## 安装发布演示
 
 基础环境通过检查后，执行 `hack/local/release-demo.sh deploy`。刷新目录，打开 `/demos/release/`。脚本首次运行时创建带就绪故障的 checkout 工作负载，重复安装时保留已有 Deployment。

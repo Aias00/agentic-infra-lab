@@ -1,0 +1,85 @@
+{"path": "proxy", "test": "warmup", "ms": 209.646}
+{"path": "ingress", "test": "warmup", "ms": 210.428}
+{"path": "direct", "test": "warmup", "ms": 205.976}
+{"test": "cmd", "path": "proxy", "i": 0, "ms": 210.801}
+{"test": "file", "path": "proxy", "i": 0, "mib": 1, "write": 19.708, "read": 9.113}
+{"test": "file", "path": "proxy", "i": 0, "mib": 8, "write": 106.577, "read": 37.059}
+{"test": "file", "path": "proxy", "i": 0, "mib": 32, "write": 573.344, "read": 101.947}
+{"test": "cmd", "path": "ingress", "i": 0, "ms": 209.165}
+{"test": "file", "path": "ingress", "i": 0, "mib": 1, "write": 6.078, "read": 3.6}
+{"test": "file", "path": "ingress", "i": 0, "mib": 8, "write": 28.487, "read": 8.14}
+{"test": "file", "path": "ingress", "i": 0, "mib": 32, "write": 255.229, "read": 43.7}
+{"test": "cmd", "path": "direct", "i": 0, "ms": 206.814}
+{"test": "file", "path": "direct", "i": 0, "mib": 1, "write": 6.363, "read": 1.931}
+{"test": "file", "path": "direct", "i": 0, "mib": 8, "write": 24.33, "read": 5.985}
+{"test": "file", "path": "direct", "i": 0, "mib": 32, "write": 122.332, "read": 36.313}
+{"test": "cmd", "path": "ingress", "i": 1, "ms": 207.205}
+{"test": "file", "path": "ingress", "i": 1, "mib": 1, "write": 4.88, "read": 2.197}
+{"test": "file", "path": "ingress", "i": 1, "mib": 8, "write": 18.742, "read": 7.045}
+{"test": "file", "path": "ingress", "i": 1, "mib": 32, "write": 149.054, "read": 30.516}
+{"test": "cmd", "path": "direct", "i": 1, "ms": 206.836}
+{"test": "file", "path": "direct", "i": 1, "mib": 1, "write": 4.545, "read": 1.609}
+{"test": "file", "path": "direct", "i": 1, "mib": 8, "write": 21.407, "read": 6.386}
+{"test": "file", "path": "direct", "i": 1, "mib": 32, "write": 104.851, "read": 26.529}
+{"test": "cmd", "path": "proxy", "i": 1, "ms": 208.474}
+{"test": "file", "path": "proxy", "i": 1, "mib": 1, "write": 6.573, "read": 5.14}
+{"test": "file", "path": "proxy", "i": 1, "mib": 8, "write": 25.655, "read": 18.022}
+{"test": "file", "path": "proxy", "i": 1, "mib": 32, "write": 96.794, "read": 73.361}
+{"test": "cmd", "path": "direct", "i": 2, "ms": 207.235}
+{"test": "file", "path": "direct", "i": 2, "mib": 1, "write": 5.149, "read": 1.952}
+{"test": "file", "path": "direct", "i": 2, "mib": 8, "write": 17.23, "read": 6.148}
+{"test": "file", "path": "direct", "i": 2, "mib": 32, "write": 113.251, "read": 30.091}
+{"test": "cmd", "path": "proxy", "i": 2, "ms": 209.23}
+{"test": "file", "path": "proxy", "i": 2, "mib": 1, "write": 7.127, "read": 6.677}
+{"test": "file", "path": "proxy", "i": 2, "mib": 8, "write": 17.994, "read": 16.834}
+{"test": "file", "path": "proxy", "i": 2, "mib": 32, "write": 99.343, "read": 60.156}
+{"test": "cmd", "path": "ingress", "i": 2, "ms": 206.572}
+{"test": "file", "path": "ingress", "i": 2, "mib": 1, "write": 3.824, "read": 1.775}
+{"test": "file", "path": "ingress", "i": 2, "mib": 8, "write": 18.09, "read": 6.651}
+{"test": "file", "path": "ingress", "i": 2, "mib": 32, "write": 111.15, "read": 28.273}
+{"test": "cmd", "path": "proxy", "i": 3, "ms": 206.948}
+{"test": "file", "path": "proxy", "i": 3, "mib": 1, "write": 6.49, "read": 5.315}
+{"test": "file", "path": "proxy", "i": 3, "mib": 8, "write": 21.733, "read": 19.237}
+{"test": "file", "path": "proxy", "i": 3, "mib": 32, "write": 180.821, "read": 60.014}
+{"test": "cmd", "path": "ingress", "i": 3, "ms": 207.722}
+{"test": "file", "path": "ingress", "i": 3, "mib": 1, "write": 4.806, "read": 1.899}
+{"test": "file", "path": "ingress", "i": 3, "mib": 8, "write": 20.941, "read": 8.661}
+{"test": "file", "path": "ingress", "i": 3, "mib": 32, "write": 141.575, "read": 31.331}
+{"test": "cmd", "path": "direct", "i": 3, "ms": 206.597}
+{"test": "file", "path": "direct", "i": 3, "mib": 1, "write": 3.89, "read": 1.767}
+{"test": "file", "path": "direct", "i": 3, "mib": 8, "write": 15.489, "read": 6.119}
+{"test": "file", "path": "direct", "i": 3, "mib": 32, "write": 88.161, "read": 23.779}
+{"test": "cmd", "path": "ingress", "i": 4, "ms": 206.671}
+{"test": "file", "path": "ingress", "i": 4, "mib": 1, "write": 4.867, "read": 3.102}
+{"test": "file", "path": "ingress", "i": 4, "mib": 8, "write": 18.954, "read": 7.057}
+{"test": "file", "path": "ingress", "i": 4, "mib": 32, "write": 107.707, "read": 28.501}
+{"test": "cmd", "path": "direct", "i": 4, "ms": 207.519}
+{"test": "file", "path": "direct", "i": 4, "mib": 1, "write": 3.872, "read": 3.927}
+{"test": "file", "path": "direct", "i": 4, "mib": 8, "write": 18.687, "read": 6.718}
+{"test": "file", "path": "direct", "i": 4, "mib": 32, "write": 126.345, "read": 25.357}
+{"test": "cmd", "path": "proxy", "i": 4, "ms": 209.587}
+{"test": "file", "path": "proxy", "i": 4, "mib": 1, "write": 9.088, "read": 5.886}
+{"test": "file", "path": "proxy", "i": 4, "mib": 8, "write": 20.362, "read": 19.079}
+{"test": "file", "path": "proxy", "i": 4, "mib": 32, "write": 98.24, "read": 63.542}
+{"test": "cmd", "path": "direct", "i": 5, "ms": 205.996}
+{"test": "file", "path": "direct", "i": 5, "mib": 1, "write": 5.02, "read": 1.755}
+{"test": "file", "path": "direct", "i": 5, "mib": 8, "write": 19.07, "read": 6.654}
+{"test": "file", "path": "direct", "i": 5, "mib": 32, "write": 95.711, "read": 26.31}
+{"test": "cmd", "path": "proxy", "i": 5, "ms": 208.769}
+{"test": "file", "path": "proxy", "i": 5, "mib": 1, "write": 8.519, "read": 9.016}
+{"test": "file", "path": "proxy", "i": 5, "mib": 8, "write": 22.772, "read": 19.377}
+{"test": "file", "path": "proxy", "i": 5, "mib": 32, "write": 92.003, "read": 61.644}
+{"test": "cmd", "path": "ingress", "i": 5, "ms": 206.703}
+{"test": "file", "path": "ingress", "i": 5, "mib": 1, "write": 4.408, "read": 2.333}
+{"test": "file", "path": "ingress", "i": 5, "mib": 8, "write": 21.598, "read": 6.221}
+{"test": "file", "path": "ingress", "i": 5, "mib": 32, "write": 95.676, "read": 28.673}
+{"test": "concurrency", "path": "proxy", "count": 10, "ok": 10, "wall": 239.57, "p50": 236.93650000000002, "p95": 237.48, "errors": []}
+{"test": "concurrency", "path": "ingress", "count": 10, "ok": 10, "wall": 232.563, "p50": 231.1875, "p95": 231.5, "errors": []}
+{"test": "concurrency", "path": "direct", "count": 10, "ok": 10, "wall": 223.739, "p50": 220.36200000000002, "p95": 222.41, "errors": []}
+{"test": "concurrency", "path": "proxy", "count": 50, "ok": 50, "wall": 431.032, "p50": 390.3575, "p95": 420.91, "errors": []}
+{"test": "concurrency", "path": "ingress", "count": 50, "ok": 50, "wall": 326.652, "p50": 306.1, "p95": 315.78, "errors": []}
+{"test": "concurrency", "path": "direct", "count": 50, "ok": 50, "wall": 305.258, "p50": 293.6245, "p95": 299.02, "errors": []}
+{"test": "concurrency", "path": "proxy", "count": 100, "ok": 100, "wall": 574.448, "p50": 435.70550000000003, "p95": 552.92, "errors": []}
+{"test": "concurrency", "path": "ingress", "count": 100, "ok": 100, "wall": 462.977, "p50": 382.5685, "p95": 436.58, "errors": []}
+{"test": "concurrency", "path": "direct", "count": 100, "ok": 100, "wall": 416.303, "p50": 394.798, "p95": 406.91, "errors": []}
+{"test": "end", "ok": true}

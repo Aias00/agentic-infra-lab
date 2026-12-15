@@ -1,0 +1,15 @@
+metadata:
+  name: bench-v2
+  atespace: ail-runtime
+workerSelector:
+  matchLabels: {workload: ail}
+containers:
+- name: bench
+  image: IMAGE_BY_DIGEST
+  command: ["/usr/local/bin/python3","-B","/opt/ail/compare.py"]
+  wakeupProbe:
+    httpGet: {path: /readyz, port: 8080}
+resources:
+  limits: {cpuMillicores: 1000, memoryBytes: 536870912}
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

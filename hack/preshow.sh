@@ -47,7 +47,7 @@ PY
 # else runs in OrbStack (hack/host_check.py). Any FAIL there is NO-GO, whatever else passes.
 case "$BASE" in http://127.0.0.1:*|http://localhost:*)
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  if [ -f "$here/host_check.py" ] && command -v orb >/dev/null 2>&1; then
+  if [ "${AIL_KIND:-}" != 1 ] && [ -f "$here/host_check.py" ] && command -v orb >/dev/null 2>&1; then
     kubeconfig="${KUBECONFIG:-$here/../.out/local/kubeconfig}"; [ -f "$kubeconfig" ] || kubeconfig=""
     while IFS= read -r line; do
       [ -n "$line" ] || continue
@@ -87,6 +87,9 @@ if "checks" not in r:
     print(f"FAIL  preflight              {r.get('error', r)}"); sys.exit(1)
 bad = False
 for name, c in sorted(r["checks"].items()):
+    if c.get("skipped"):
+        print(f"SKIP  {name:22} {c['detail']}")
+        continue
     print(f"{'PASS' if c['ok'] else 'FAIL':5} {name:22} {c['detail']} ({c['ms']} ms)")
     bad |= not c["ok"]
 mode = r.get("image_backend_mode", "edit" if r["image_backend_real"] else "stub")

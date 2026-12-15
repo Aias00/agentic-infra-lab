@@ -1,0 +1,30 @@
+{
+  "day": "2026-12-15",
+  "kubernetes": "v1.35.0",
+  "platform": "linux/arm64",
+  "opensandbox": "1.3.1",
+  "substrate": "v1.0.1",
+  "substrate_commit": "20778a6dbb01f13024642851bb592bf67c9fec05",
+  "gvisor": "release-20261102.0",
+  "gvisor_archive_sha256": "f702ae92ad7a0c4134be34ca23f52966dbb696db0c0f5b8ec439210ab2cd7c6a",
+  "main_image_manifest": "sha256:5791f0e64847043566cbb92fc427477430b6ab1c2143884f37f02632d64ce58b",
+  "workload_sha256": "f2aa398c24fc465ca4388f7b53ccd7b0876da97cd290b43f64eaa82ed7aac607",
+  "client_sha256": "0d14005896ac6e5442c10d9cd100d646a624fea0f66d0c7fbd807c04dc937724",
+  "template_snapshot_ms": 11445.715,
+  "worker_count": 1,
+  "uid": 10001,
+  "limits": {
+    "cpuMillicores": "1000",
+    "memoryBytes": "536870912"
+  },
+  "batches": {
+    "golden": {
+      "start": "2026-12-15T09:39:11Z",
+      "end": "2026-12-15T09:39:59Z"
+    },
+    "cold": {
+      "start": "2026-12-15T09:41:27Z",
+      "end": "2026-12-15T09:42:15Z"
+    }
+  }
+}

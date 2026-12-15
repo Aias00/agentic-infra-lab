@@ -27,6 +27,72 @@ Downloads use the versions and checksums in [versions.yaml](../versions.yaml). T
 
 To add Jaeger, run both `make deploy PROFILE=local TRACING=on` and `make verify PROFILE=local TRACING=on`.
 
+## Existing Kind cluster with HiRoute
+
+On 2026-12-14 a BusyBox Pod on the ARM64 Kind cluster `hiroute-k8s` (Kubernetes v1.34.3) reported `4.19.0-gvisor`. It reached HiRoute readiness before the sandbox policy was applied. The same direct connection timed out afterwards. Agentgateway, OpenSandbox, the simulated llm-d route and monitoring were deployed on this cluster.
+
+Use [kind-hiroute.sh](../hack/local/kind-hiroute.sh) with Docker context `colima-hiroute-k8s`. It gets a temporary kubeconfig for this cluster. The script assumes the [gVisor runtime class](../components/gvisor/manifests/runtimeclass.yaml) and a labelled worker with the pinned runsc, shim and gvisor-bin installed. Kind used containerd config v2 on the tested worker. Its additional handler was `plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc` with `runtime_type = "io.containerd.runsc.v1"`. The default remained runc. Recreating a Kind node loses this installation.
+
+```sh
+hack/local/kind-hiroute.sh check
+# Set AIL_MODEL for HiRoute, or leave it unset to use model.json.
+hack/local/kind-hiroute.sh render
+```
+
+`render` prints the adapted gateway and demo manifests. For installation, `bootstrap` creates the Local namespaces and cluster-wide Gateway API CRDs. Supply a dedicated Secret named `hiroute-api` in `inference` with an `Authorization` field containing the full bearer header. Then `deploy` builds and loads the image and applies Local with the standard storage class. The Kind build defaults to `public.ecr.aws/docker/library/python:3.12-slim` (override with `AIL_BASE_IMAGE`). The `load-image` action imports an existing demo image into each running worker through containerd. The optional `release` installs the rollout fixture. `demo` forwards the public listener to loopback on port 8088. These actions use the same script. The Kind path skips PowerContext, Qwen and the OrbStack lifecycle.
+
+By default, both demos use Agentgateway to reach `http://hiroute-gateway.hiroute-validation.svc.cluster.local:8317/v1`. A working grant must support streaming Chat Completions with tools. Check the upstream and data policy before sending prompts or rollout evidence. External model warmups and preflight model requests are skipped. Jobs can still incur charges. Image editing uses separate settings.
+
+For a temporary OpenAI-compatible upstream, put only the strings `baseURL` and `model` in the Git-ignored `.out/kind/model.json`. Use an HTTPS API prefix such as `https://api.example.org/v1`. Run `python3 hack/local/kind_hiroute.py secret-name` to print the Secret name for that URL. Provide its `Authorization` field in the `inference` namespace. Keep credentials out of JSON. Changing the address selects a different Secret. An explicit `AIL_MODEL` switches back to the in-cluster HiRoute service and its own Secret. Redeploy to apply changes.
+
+Keep `hack/local/kind-hiroute.sh demo` running and run `hack/local/kind-hiroute.sh verify` in another terminal. It checks the deployments, gateway and page preflight and reports the current rollout fixture state without calling the external model. On the shared cluster, the gateway ingress policy admits the demo namespace, restricts sandboxes to the proxy port and permits monitoring on the metrics port.
+
+On 2026-12-14 both demos called the temporary upstream through the in-cluster Agentgateway, bypassing HiRoute. The agent finished the synthetic photo job in one attempt with the stub image backend. The rollout demo read the Deployment, Pods and events, validated the readiness port mismatch in a sandbox and reached operator confirmation. The sandbox proxy checks returned HTTP 200 and 403 respectively, and direct access was blocked. All 27 Prometheus targets were up and Grafana health returned HTTP 200. Jaeger and PowerContext were off. After some node image pulls timed out, pinned arm64 images were downloaded on the Mac and imported into the workers, using the upstream Aliyun mirror for OpenSandbox.
+
+### Direct HiRoute model calls
+
+On the existing Kind lab, `model hiroute` sends model requests from both applications directly to HiRoute at `/v1/chat/completions`. Agentgateway still provides page ingress, MCP authentication, tool access and sandbox egress. There is no automatic model fallback. Switching restarts both consoles and clears temporary job state.
+
+Provision the dedicated `ail-hiroute-direct` Secret in `demo` with a Pod-reachable `baseURL` ending in `/v1`, the `model` and the full `Authorization` header value. Pod loopback refers to the Pod itself. Prefer HTTPS and restrict HTTP to trusted private networks. Only the two consoles mount this Secret. Restart them after rotating the credential. The switch saves the selection in Git-ignored `.out/kind/model-gateway`.
+
+```sh
+hack/local/kind-hiroute.sh model hiroute
+hack/local/kind-hiroute.sh verify
+# Restore the previously configured Agentgateway model route
+hack/local/kind-hiroute.sh model agentgateway
+```
+
+On 2026-12-14 HiRoute rejected the Harness default `store: false` with HTTP 400. Direct mode omits that default field, leaving retention to upstream configuration. One synthetic photo job and one rollout diagnosis completed seven model calls without any model request appearing in Agentgateway logs. The photo backend used a stub, and diagnosis stopped at operator confirmation. Preflight itself skips external models.
+
+### Switch both demos to Pi
+
+On the ARM64 Kind lab, run the following with both demos installed and idle. The switch rebuilds and restarts the two consoles and clears their in-memory results. It preserves the model gateway, MCP routes, sandbox manager and checkout fixture. The selection is saved in `.out/kind/harness`. New installations default to DeepSeek Harness.
+
+```sh
+hack/local/kind-hiroute.sh harness pi
+hack/local/kind-hiroute.sh verify
+# To switch back
+hack/local/kind-hiroute.sh harness deepseek
+```
+
+The client image adds Node 24.19.0 and the official Pi Agent Core and Pi AI packages at 0.83.0. Building requires npm and access to the npm registry. The [Pi process](../apps/demo/ail_demo/pi.mjs) owns the conversation and tool loop. The [Python adapter](../apps/demo/ail_demo/pi_runtime.py) keeps credentials, discovers tools from Agentgateway and limits each call to the job. Pi receives no CLI tools or inherited environment. No model request is made during Pi startup. Both state endpoints report `harness`. To exercise real Pi locally against a simulated stream, run `node --test apps/demo/tests/test_pi.mjs` after building.
+
+On 2026-12-14 Pi completed a synthetic photo with the stub backend through HiRoute, Agentgateway and OpenSandbox with gVisor. The release demo validated the probe mismatch and stopped at operator confirmation. Testing also exposed interrupted HiRoute streams. The read-only diagnosis can resume once per prompt after an interrupted stream, retaining completed tool results. The extra model call can incur usage. The photo workflow does not use this retry. In the final test, two consecutive disconnects exhausted that limit. A new diagnosis recovered from one disconnect and reached confirmation without repeating the deployment read.
+
+### Switch the sandbox manager for both demos
+
+Both directions were tested on Kind on 2026-12-14. Install the two demos and the [Kubernetes Agent Sandbox v1.0.12](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) controller with extensions first. The gVisor worker needs the matching sandboxd image. The optional client build uses protoc 36.2, pip and the experiment's ARM64 gRPC dependencies. The default OpenSandbox image does not add them.
+
+```sh
+hack/local/kind-hiroute.sh sandbox agent-sandbox
+hack/local/kind-hiroute.sh verify
+hack/local/kind-hiroute.sh sandbox opensandbox
+```
+
+Keep the entry forward running. Switching rebuilds the clients and restarts the two consoles and sandbox MCP service, clearing in-memory demo state. Wait for jobs to finish first. The model route, gateway authentication and checkout probe are preserved. Unused prepared sandboxes expire after at most 30 minutes. A subsequent full deployment defaults to OpenSandbox.
+
+The consoles use a dedicated service account for Claims in `ail-agent-sandbox`. The MCP server can only get a Claim by name and accepts predefined photo demo commands. Sandbox Pods have no service account token and can reach only the egress proxy on port 3128. The consoles display the active backend. See the [experiment report](../experiments/README.md).
+
 ## Install the release demo
 
 After the base verification passes, run `hack/local/release-demo.sh deploy`. Refresh the catalog and open `/demos/release/`. The script creates the checkout fixture with the readiness fault on first install and preserves the existing Deployment on reinstall.

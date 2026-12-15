@@ -1,16 +1,20 @@
-"""Observe Harness chat completions on their way through Agentgateway."""
+"""Observe Harness calls and send them to the selected model gateway."""
 from __future__ import annotations
 
 import json
 import math
 from collections.abc import Callable
+from pathlib import Path
 from time import monotonic
+from urllib.parse import urlsplit
 
 import httpx
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, StreamingResponse
 from starlette.routing import Route
+
+from .config import Settings
 
 MODEL_PROXY_PORT = 8082
 MODEL_PROXY_URL = f"http://127.0.0.1:{MODEL_PROXY_PORT}"
@@ -91,6 +95,7 @@ class ModelResponse(StreamingResponse):
     def __init__(self, upstream: httpx.Response, completion: Completion | None, report: Report | None):
         self.upstream = upstream
         self.completion, self.report = completion, report
+        self.sse = upstream.headers.get("content-type", "").lower().startswith("text/event-stream")
         self.finished = False
         headers = {key: upstream.headers[key] for key in ("content-type", "retry-after")
                    if key in upstream.headers}
@@ -98,8 +103,7 @@ class ModelResponse(StreamingResponse):
 
     async def forward_body(self):
         upstream, completion = self.upstream, self.completion
-        sse = upstream.headers.get("content-type", "").startswith("text/event-stream")
-        if completion and upstream.is_success and not sse:
+        if completion and upstream.is_success and not self.sse:
             raw = await upstream.aread()
             completion.read(raw, streaming=False)
             yield raw
@@ -119,7 +123,7 @@ class ModelResponse(StreamingResponse):
                 await self.upstream.aclose()
             finally:
                 if self.completion and self.report:
-                    finished = self.finished or self.completion.done
+                    finished = self.completion.done if self.sse else self.finished
                     self.completion.finish(self.report, finished and self.upstream.is_success)
 
 
@@ -127,7 +131,27 @@ class ModelProxy:
     def __init__(self, gateway_url: str, client: httpx.AsyncClient):
         self.url = gateway_url.rstrip("/") + "/v1/chat/completions"
         self.client = client
+        self._authorization: str | None = None
+        self._model: str | None = None
         self.sessions: dict[str, Callable[[], Report | None]] = {}
+
+    @classmethod
+    def for_settings(cls, settings: Settings, client: httpx.AsyncClient,
+                     directory: Path = Path("/var/run/ail-hiroute")) -> ModelProxy:
+        proxy = cls(settings.gateway_url, client)
+        if settings.model_gateway == "hiroute":
+            base = (directory / "baseURL").read_text().strip().rstrip("/")
+            auth = (directory / "Authorization").read_text().strip()
+            url = urlsplit(base)
+            if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
+                    or url.path != "/v1" or url.fragment or url.query or any(c.isspace() for c in base)):
+                raise ValueError("HiRoute baseURL must be a /v1 HTTP(S) endpoint")
+            if not auth.startswith("Bearer ") or not auth[7:] or any(c.isspace() for c in auth[7:]):
+                raise ValueError("Invalid HiRoute bearer configuration")
+            proxy.url = base + "/chat/completions"
+            proxy._authorization = auth
+            proxy._model = settings.model
+        return proxy
 
     def app(self):
         return Starlette(routes=[Route("/{session}/v1/chat/completions", self.forward, methods=["POST"])])
@@ -150,14 +174,22 @@ class ModelProxy:
         model = payload.get("model")
         if not isinstance(model, str):
             return PlainTextResponse("Model name required", 400)
+        if self._model is not None and model != self._model:
+            return PlainTextResponse("Model not configured for this relay", 400)
         completion = Completion(model) if report else None
         if completion and payload.get("stream"):
             payload["stream_options"] = {**fields(payload.get("stream_options")), "include_usage": True}
         headers = {key: request.headers[key] for key in ("authorization", "traceparent", "tracestate")
                    if key in request.headers}
+        if self._authorization is not None:
+            # This HiRoute route rejects the Harness default with CLIENT_PROTOCOL_UNREPRESENTABLE.
+            # Never silently discard a request to store a completion.
+            if payload.get("store") is False:
+                del payload["store"]
+            headers["authorization"] = self._authorization
         upstream_request = self.client.build_request("POST", self.url, json=payload, headers=headers)
         try:
-            upstream = await self.client.send(upstream_request, stream=True)
+            upstream = await self.client.send(upstream_request, stream=True, follow_redirects=False)
         except httpx.RequestError:
             if completion:
                 completion.finish(report, False)

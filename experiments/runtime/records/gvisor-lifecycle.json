@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-15",
+  "platform": "Linux ARM64, direct OCI on a Kind worker, Debian 12 dash, UID 10001, private PID namespace",
+  "agent_sandbox": {
+    "v1.0.14": "1f2d5c53f9a2b70500358ca7b178ac7684625a88",
+    "v1.0.12": "4863a629bd6ea0c53a70c1712c46058f4b46f81b"
+  },
+  "sha256": {
+    "stock.test": "84948ca6f97ef659db4d869d509b749214318c29d7954ba6ab4966133a66a683",
+    "lifecycle.test": "cf436bc6fa1aa03f493d79f211f0466d58b816965ff574ae230e0832ec8a821f",
+    "v12.test": "6e0f46ecd4c9dad3c43761354862fcd3df3456a07e9037b75c7b8a368a333ca9",
+    "pgid": "b6332c99fb65b92354cedbd6767798ebaa4af2202386d1d87cb8d47815ba4104"
+  },
+  "tests_v1_0_14": [
+    "TestExecuteWithLimitsTimeoutAfterLeaderExit",
+    "TestExecuteWithLimitsIncompletePipeCleanup",
+    "TestProcessGroupCancellationAfterLeaderExit",
+    "TestExecuteDrainTimeoutTerminatesProcessGroup",
+    "TestShutdownProcessesTerminatesExecute",
+    "TestStart_KillsGrandchildrenOnCancel",
+    "TestExecute_KillsGrandchildrenOnCancel"
+  ],
+  "subtests": {
+    "TestProcessGroupCancellationAfterLeaderExit": [
+      "TestProcessGroupCancellationAfterLeaderExit/Start",
+      "TestProcessGroupCancellationAfterLeaderExit/Execute",
+      "TestProcessGroupCancellationAfterLeaderExit/ExecuteWithLimits"
+    ],
+    "TestExecuteDrainTimeoutTerminatesProcessGroup": [
+      "TestExecuteDrainTimeoutTerminatesProcessGroup/Execute/stdout",
+      "TestExecuteDrainTimeoutTerminatesProcessGroup/Execute/stderr",
+      "TestExecuteDrainTimeoutTerminatesProcessGroup/ExecuteWithLimits/stdout",
+      "TestExecuteDrainTimeoutTerminatesProcessGroup/ExecuteWithLimits/stderr"
+    ]
+  },
+  "omitted_in_v1_0_12": "TestShutdownProcessesTerminatesExecute",
+  "overlay": "Only skipIfGVisor(t) calls removed. Original assertions retained.",
+  "pilot_excluded": "Two initial runs lacked the external true executable. Repeated after adding it.",
+  "results": [
+    {
+      "runtime": "runc 1.2.9",
+      "kernel": "6.8.0-117-generic",
+      "stock_v14": {
+        "passed": 7,
+        "skipped": 0
+      },
+      "overlay_v14_passed_by_round": [
+        7,
+        7,
+        7
+      ],
+      "overlay_v12_passed": 6,
+      "overlay_v14_non_init_cancellations_passed": 50,
+      "group_signal_passed": {
+        "live": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "zombie": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "reaped": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        }
+      }
+    },
+    {
+      "runtime": "runsc release-20261123.1",
+      "kernel": "4.19.0-gvisor",
+      "stock_v14": {
+        "passed": 0,
+        "skipped": 7
+      },
+      "overlay_v14_passed_by_round": [
+        7,
+        7,
+        7
+      ],
+      "overlay_v12_passed": 6,
+      "overlay_v14_non_init_cancellations_passed": 50,
+      "group_signal_passed": {
+        "live": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "zombie": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "reaped": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        }
+      }
+    },
+    {
+      "runtime": "runsc release-20261207.4",
+      "kernel": "4.19.0-gvisor",
+      "stock_v14": {
+        "passed": 0,
+        "skipped": 7
+      },
+      "overlay_v14_passed_by_round": [
+        7,
+        7,
+        7
+      ],
+      "overlay_v12_passed": 6,
+      "overlay_v14_non_init_cancellations_passed": 50,
+      "group_signal_passed": {
+        "live": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "zombie": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        },
+        "reaped": {
+          "SIGTERM": 25,
+          "SIGKILL": 25
+        }
+      }
+    }
+  ]
+}

@@ -38,3 +38,4 @@ if missing or not seen:
     sys.exit("versions.yaml lacks: " + ", ".join(missing) if missing else "no `ver` call found")
 print(f"hack/local: {seen} pinned values resolve")
 PY
+python3 -B -m unittest test_deploy.py

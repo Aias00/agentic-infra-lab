@@ -1,9 +1,9 @@
-# UNVALIDATED ON REAL HARDWARE. Rendered and schema-checked by `make virtual-test` only.
+# Tested with gVisor on ARM64 Kind v1.34.3. See experiments/README.md for scope.
 # Design rationale: docs/design.md. Evidence for every version: docs/compatibility.md.
-# Chart: opensandbox 1.2.1 umbrella (in-repo at tag release-1.2.1, manifests/charts/opensandbox;
+# Chart: opensandbox 1.3.1 umbrella (in-repo at tag release-1.3.1, manifests/charts/opensandbox;
 # upstream does not publish it to a chart repository), namespace opensandbox-system.
 # Images are overridden from the Aliyun mirror defaults to the docker.io names listed in the
-# upstream release BOM (docs/releases/1.2.1.yaml).
+# upstream release BOM (docs/releases/1.3.1.yaml).
 
 base:
   enabled: true
@@ -19,16 +19,16 @@ opensandbox-controller:
   controller:
     image:
       repository: docker.io/opensandbox/controller
-      tag: release-1.2.1
+      tag: release-1.3.1
     snapshot:
-      imageCommitterImage: docker.io/opensandbox/image-committer:release-1.2.1
+      imageCommitterImage: docker.io/opensandbox/image-committer:release-1.3.1
 
 opensandbox-server:
   server:
     replicaCount: 1
     image:
       repository: docker.io/opensandbox/server
-      tag: release-1.2.1
+      tag: release-1.3.1
     env:
       # Secret "opensandbox-api-key" is created at deploy time; it is not in this repo.
       - name: OPENSANDBOX_SERVER_API_KEY

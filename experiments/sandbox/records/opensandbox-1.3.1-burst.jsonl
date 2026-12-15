@@ -1,0 +1,12 @@
+{"index": 6, "ready_ms": 2927, "first_ms": 3154}
+{"index": 3, "ready_ms": 2954, "first_ms": 3187}
+{"index": 7, "ready_ms": 2940, "first_ms": 3175}
+{"index": 0, "ready_ms": 2990, "first_ms": 3223}
+{"index": 5, "ready_ms": 2961, "first_ms": 3192}
+{"index": 1, "ready_ms": 3000, "first_ms": 3243}
+{"index": 2, "ready_ms": 3010, "first_ms": 3240}
+{"index": 4, "ready_ms": 2993, "first_ms": 3232}
+{"index": 9, "ready_ms": 2982, "first_ms": 3220}
+{"index": 8, "ready_ms": 2992, "first_ms": 3224}
+{"network": [200, 403, "TimeoutError"]}
+{"sandbox_success": 10, "errors": []}

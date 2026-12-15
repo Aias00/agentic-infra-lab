@@ -1,0 +1,207 @@
+{
+  "before": {
+    "gateway_revision": "8d48e67c7395",
+    "source": "paired.jsonl",
+    "sha256": "1a7618fa35f9af8b8e3909db6cc3b3258e3ff75e72661fc46efab555cd5570bc",
+    "calls_matched": 88,
+    "outcomes": {
+      "accepted": 79,
+      "postcommit_transport_failed": 9
+    },
+    "late_commentary": [
+      {
+        "n": 9,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 14,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 15,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 28,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 31,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 57,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 79,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 84,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      },
+      {
+        "n": 85,
+        "outcome": "postcommit_transport_failed",
+        "completed_tools_after": 0,
+        "completed": false,
+        "complete": false
+      }
+    ]
+  },
+  "after": {
+    "gateway_revision": "83fe9737137a",
+    "source": "paired-post550.jsonl",
+    "sha256": "4c98b11643a9e87a761c156bc3e8ccfee0ac2c392d790131c65c9cc8344d7dea",
+    "calls_matched": 84,
+    "outcomes": {
+      "accepted": 84
+    },
+    "late_commentary": [
+      {
+        "n": 10,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 13,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 23,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 24,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 33,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 37,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 38,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 40,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 41,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 47,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 51,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 52,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 55,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 68,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 69,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 79,
+        "outcome": "accepted",
+        "completed_tools_after": 1,
+        "completed": true,
+        "complete": true
+      },
+      {
+        "n": 80,
+        "outcome": "accepted",
+        "completed_tools_after": 2,
+        "completed": true,
+        "complete": true
+      }
+    ]
+  }
+}

@@ -124,7 +124,8 @@ class State:
     def snapshot(self) -> dict:
         from . import pipeline
         latest = max(self.jobs.values(), key=lambda j: j.created, default=None)
-        return {"has_stage_photo": self.stage_photo is not None, "taps": self.taps, "drop_hits": self.drop_hits,
+        return {"harness": self.settings.harness, "sandbox_backend": self.settings.sandbox_backend, "model_gateway": self.settings.model_gateway,
+                "has_stage_photo": self.stage_photo is not None, "taps": self.taps, "drop_hits": self.drop_hits,
                 "drill": self.drill, "tap_limit": self.settings.tap_limit,
                 "tap_limit_default": self.settings.tap_limit == TAP_LIMIT,
                 "themes": [{"id": t.id, "label": t.label, "instruction": t.instruction} for t in self.settings.themes],

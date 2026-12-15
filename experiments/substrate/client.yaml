@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: atenet-client, namespace: ate-system}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: ail-runner
+  name: ail-bench
+  namespace: ate-system
+spec:
+  activeDeadlineSeconds: 7200
+  automountServiceAccountToken: false
+  containers:
+  - command:
+    - sleep
+    - '7200'
+    image: docker.io/library/ail-substrate-bench:ab2
+    imagePullPolicy: Never
+    name: driver
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      runAsNonRoot: true
+      runAsUser: 10001
+    volumeMounts:
+    - mountPath: /run/router-client
+      name: client
+      readOnly: true
+    - mountPath: /run/osb
+      name: osb
+      readOnly: true
+  restartPolicy: Never
+  serviceAccountName: atenet-client
+  volumes:
+  - name: client
+    projected:
+      sources:
+      - podCertificate:
+          credentialBundlePath: credential-bundle.pem
+          keyType: ECDSAP256
+          signerName: podidentity.podcert.ate.dev/identity
+      - clusterTrustBundle:
+          labelSelector: {}
+          path: router-ca.pem
+          signerName: servicedns.podcert.ate.dev/identity
+  - name: osb
+    secret:
+      secretName: ail-comparison

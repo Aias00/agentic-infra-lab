@@ -1,0 +1,33 @@
+apiVersion: ate.dev/v1
+kind: SandboxConfig
+metadata:
+  name: ail-v7
+spec:
+  sandboxClass: gvisor
+  defaultVersion: v7
+  versions:
+  - name: v7
+    state: Enabled
+    assets:
+      arm64:
+        gvisor:
+          url: s3://ail-assets/v7.tar.zstd
+          sha256: f702ae92ad7a0c4134be34ca23f52966dbb696db0c0f5b8ec439210ab2cd7c6a
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: ail
+  namespace: ail-runtime
+  labels: {workload: ail}
+spec:
+  replicas: 1
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+  - name: gvisor
+    configRef:
+      name: ail-v7
+  template:
+    resources:
+      requests: {cpu: 250m, memory: 1Gi}
+      limits: {cpu: "1", memory: 1Gi}

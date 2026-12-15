@@ -63,8 +63,11 @@ TAP_LIMIT = "20 requests a second, burst 20"
 class Settings:
     gateway_url: str = os.environ.get("AIL_GATEWAY_URL", "http://inference-gateway.inference.svc.cluster.local")
     model: str = os.environ.get("AIL_MODEL", "qwen3-4b")
+    harness: str = field(default_factory=lambda: os.environ.get("AIL_HARNESS", "deepseek"))
+    model_gateway: str = field(default_factory=lambda: os.environ.get("AIL_MODEL_GATEWAY", "agentgateway"))
     mcp_agent_key: str = field(default_factory=lambda: _key("AIL_MCP_KEY_AGENT"), repr=False)
     mcp_operator_key: str = field(default_factory=lambda: _key("AIL_MCP_KEY_OPERATOR"), repr=False)
+    sandbox_backend: str = field(default_factory=lambda: os.environ.get("AIL_SANDBOX_BACKEND", "opensandbox"))
     sandbox_domain: str = os.environ.get("AIL_OPENSANDBOX_DOMAIN", "opensandbox-server.opensandbox-system.svc.cluster.local")
     sandbox_api_key: str = field(default_factory=lambda: os.environ.get("AIL_OPENSANDBOX_API_KEY", ""), repr=False)
     sandbox_image: str = os.environ.get("AIL_SANDBOX_IMAGE", "docker.io/library/ail-demo:dev")
@@ -109,6 +112,18 @@ class Settings:
     image_pixels: int = int(os.environ.get("AIL_IMAGE_PIXELS") or 400_000)
     agent_timeout_seconds: float = float(os.environ.get("AIL_AGENT_TIMEOUT_SECONDS", "180"))
     themes: tuple[Theme, ...] = THEMES
+
+    def __post_init__(self) -> None:
+        if self.harness not in ("deepseek", "pi"):
+            raise ValueError("AIL_HARNESS must be deepseek or pi")
+        if self.model_gateway not in ("agentgateway", "hiroute"):
+            raise ValueError("AIL_MODEL_GATEWAY must be agentgateway or hiroute")
+        if self.sandbox_backend not in ("opensandbox", "agent-sandbox"):
+            raise ValueError("AIL_SANDBOX_BACKEND must be opensandbox or agent-sandbox")
+
+    @property
+    def local_model(self) -> bool:
+        return self.model_gateway == "agentgateway" and self.model == "qwen3-4b"
 
     @property
     def has_azure(self) -> bool:

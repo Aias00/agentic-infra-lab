@@ -7,6 +7,7 @@ The shared image serves the photo app, the OpenSandbox MCP server and the sandbo
 | [web.py](ail_demo/web.py) | Demo catalog, photo UI and API, and proxy to the release console. |
 | [worker.py](ail_demo/worker.py), [pipeline.py](ail_demo/pipeline.py) | Photo queue, sandbox and agent lifecycle, and observed progress. |
 | [agent.py](ail_demo/agent.py), [sandboxes.py](ail_demo/sandboxes.py) | DeepSeek Harness profile and runtime, and the OpenSandbox lifecycle. |
+| [pi_runtime.py](ail_demo/pi_runtime.py), [pi.mjs](ail_demo/pi.mjs) | Optional [Kind runtime](../../docs/local.md#switch-both-demos-to-pi) for both demos. Pi Agent Core runs the agent loop and Python mediates MCP calls. |
 | [release_console.py](ail_demo/release_console.py), [release_tools.py](ail_demo/release_tools.py) | Release diagnosis, evidence validation and approval, plus scoped Kubernetes read and write operations. |
 | [model_usage.py](ail_demo/model_usage.py), [model-usage.js](ail_demo/static/model-usage.js) | Collect per-call Harness metrics from model responses and render them on both demo pages. |
 | [telemetry.py](ail_demo/telemetry.py), [static/](ail_demo/static/) | Metrics and span queries, console assets and EN / 中文 translation tables. |

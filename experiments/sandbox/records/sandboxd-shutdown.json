@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-14",
+  "platform": "Kind v1.34.3 ARM64 gVisor",
+  "controller": "v1.0.12",
+  "base": "97803e643240ce4037d08709a548e5dd537c4237",
+  "units": "ms",
+  "metrics": [
+    {
+      "mode": "main",
+      "n": 3,
+      "claim": 3.9,
+      "sandbox": 9.4,
+      "terminating": 13.5,
+      "sigterm_to_exit": 2013.1,
+      "pod_gone": 4807.9,
+      "pod_gone_range": [
+        4793.0,
+        4822.5
+      ]
+    },
+    {
+      "mode": "patch",
+      "n": 3,
+      "claim": 4.3,
+      "sandbox": 9.2,
+      "terminating": 12.2,
+      "sigterm_to_exit": 11.1,
+      "pod_gone": 2812.6,
+      "pod_gone_range": [
+        2736.7,
+        2820.6
+      ]
+    },
+    {
+      "mode": "main-held",
+      "n": 3,
+      "claim": 4.8,
+      "sandbox": 11.2,
+      "terminating": 15.6,
+      "sigterm_to_exit": 2014.5,
+      "pod_gone": 2667.0,
+      "pod_gone_range": [
+        2665.1,
+        2678.1
+      ]
+    },
+    {
+      "mode": "patch-held",
+      "n": 3,
+      "claim": 5.3,
+      "sandbox": 13.1,
+      "terminating": 17.3,
+      "sigterm_to_exit": 12.1,
+      "pod_gone": 657.7,
+      "pod_gone_range": [
+        460.6,
+        4803.0
+      ]
+    }
+  ]
+}

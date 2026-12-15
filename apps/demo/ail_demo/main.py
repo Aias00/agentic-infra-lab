@@ -59,8 +59,8 @@ async def serve() -> None:
              "real provider" if backend.real else "STUB, no image model",
              f"; if it refuses or fails: {backend.fallback.name}" if getattr(backend, "fallback", None) else "")
     log.info("jobs at once: %d; tracing: %s", settings.max_concurrent_jobs, "on" if settings.jaeger_url else "off")
-    async with httpx.AsyncClient(timeout=settings.agent_timeout_seconds) as client:
-        proxy = ModelProxy(settings.gateway_url, client)
+    async with httpx.AsyncClient(timeout=settings.agent_timeout_seconds, trust_env=False) as client:
+        proxy = ModelProxy.for_settings(settings, client)
         worker = Worker(settings, state, backend, tele, proxy)
         servers = [proxy.server(),
                    uvicorn.Server(uvicorn.Config(web.build(settings, state, worker, tele), host="0.0.0.0", port=8080, log_level="warning")),

@@ -17,7 +17,7 @@ const MAX_SIDE = 1536;
 // { k: key, v: values } or { raw: text shown as it is }. The page fills them in at every
 // drawing, so switching the language changes every text at once and touches nothing else.
 import {changes, lang, setLang, tables as STR} from "/static/locale.js";
-import {imageEvidence} from "/static/topology-data.mjs";
+import {imageEvidence, sandboxBackend, modelGateway, agentHarness} from "/static/topology-data.mjs";
 import {mountTopology} from "/static/topology.js";
 import {renderModelUsage} from "/static/model-usage.js";
 const K = (key) => key;                       // marks a key that is kept in a table before it is used
@@ -36,7 +36,13 @@ function t(key, values) {
   if (sentence == null) { console.error(`no text for "${key}"`); return key; }
   return sentence.replace(/\{(\w+)\}/g, (_, name) => show(values?.[name]));
 }
-const tr = (message) => (message == null ? "" : typeof message === "string" ? message : "raw" in message ? message.raw : t(message.k, message.v));
+const tr = (message) => {
+  if (server?.model_gateway === "hiroute" && message?.k === "tl.who.model")
+    return modelGateway(server.model_gateway, server.harness).request;
+  if (server?.sandbox_backend === "agent-sandbox" && ["who.sandbox", "tl.who.opensandbox"].includes(message?.k))
+    return sandboxBackend(server.sandbox_backend).name + (message.k === "who.sandbox" ? " · gVisor" : "");
+  return message == null ? "" : typeof message === "string" ? message : "raw" in message ? message.raw : t(message.k, message.v);
+};
 // What the application said went wrong: its own sentence for it when the page has one, else its words.
 const reason = (body, status) => (body.code && body.code in STR.en ? M(body.code) : { raw: body.error || `HTTP ${status}` });
 const updateTopology = mountTopology("image", t);
@@ -334,8 +340,11 @@ function render() {
   if (!server) return;
   const job = shownJob();
   const now = job ? elapsed(job) : 0;
-  updateTopology({...imageEvidence(job, traces.job), simulated: Boolean(server.simulation)}, lang);
+  updateTopology({...imageEvidence(job, traces.job, server.model_gateway), model_gateway: server.model_gateway, sandbox_backend: server.sandbox_backend, harness: server.harness, simulated: Boolean(server.simulation)}, lang);
   renderTop(job, now); renderPipeline(job, now); renderPictures(job, now); renderControls(job); renderGuardrails(); renderTimeline(job);
+  $("sandbox-backend").textContent = server.simulation ? t("presenter.simulation") :
+    `${agentHarness(server.harness)} · ${t("rollout.sandbox")} · ${sandboxBackend(server.sandbox_backend).name} · gVisor` +
+    (server.model_gateway === "hiroute" ? " · HiRoute" : "");
   renderModelUsage($("model-usage"), job?.model_usage, t, lang, Boolean(server.simulation));
 }
 

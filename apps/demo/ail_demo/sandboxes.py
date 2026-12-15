@@ -1,4 +1,4 @@
-"""One sandbox per job, through the OpenSandbox SDK (docs/demo.md, section 3).
+"""One sandbox per job, selected by the deployment (docs/demo.md, section 3).
 
 Creating, filling and deleting sandboxes is the application's work, not a tool call.
 Every sandbox gets the gateway's egress listener as its HTTP proxy, by address, because
@@ -9,9 +9,11 @@ from __future__ import annotations
 import asyncio
 import socket
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
-from opensandbox import Sandbox
-from opensandbox.config import ConnectionConfig
+if TYPE_CHECKING:
+    from opensandbox import Sandbox
+    from .k8s_sandbox import K8sSandbox
 
 from .config import Settings
 
@@ -20,10 +22,21 @@ from .config import Settings
 OWNED = {"ail.owner": "demo-app"}
 
 
+def job_sandbox(settings: Settings) -> JobSandbox | K8sSandbox:
+    if settings.sandbox_backend == "agent-sandbox":
+        from .k8s_sandbox import K8sSandbox
+        return K8sSandbox(settings)
+    return JobSandbox(settings)
+
+
 async def sweep(settings: Settings) -> int:
     """Deletes this application's sandboxes left from an earlier instance. Called once at
     start, before anything is created: with one replica, every one found is left over."""
+    if settings.sandbox_backend == "agent-sandbox":
+        from .k8s_sandbox import sweep as sweep_claims
+        return await sweep_claims(settings)
     from opensandbox import SandboxManager
+    from opensandbox.config import ConnectionConfig
     from opensandbox.models.sandboxes import SandboxFilter
 
     config = ConnectionConfig(api_key=settings.sandbox_api_key, domain=settings.sandbox_domain,
@@ -55,6 +68,9 @@ class JobSandbox:
         return self.sandbox.id
 
     async def create(self, *, owner: str = OWNED["ail.owner"]) -> str:
+        from opensandbox import Sandbox
+        from opensandbox.config import ConnectionConfig
+
         address = await asyncio.to_thread(socket.gethostbyname, self.settings.egress_host)
         proxy = f"http://{address}:3128"
         config = ConnectionConfig(api_key=self.settings.sandbox_api_key, domain=self.settings.sandbox_domain,

@@ -456,7 +456,7 @@
   "topology.stub": "Local stub",
   "topology.endpoints": "{count} ready addresses",
   "topology.sandbox_assigned": "Assigned to this run",
-  "topology.sandbox_id": "OpenSandbox ID · {id}",
+  "topology.sandbox_id": "Sandbox ID · {id}",
   "topology.ready": "Ready",
   "topology.unready": "Unready",
  "presenter.name": "Image generation",

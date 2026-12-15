@@ -1,0 +1,86 @@
+# Only the two demo consoles allocate claims. The MCP server resolves one ID at a time.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ail-claims, namespace: demo}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ail-claim-reader, namespace: opensandbox-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-claims, namespace: ail-agent-sandbox}
+rules:
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxclaims]
+  verbs: [create, get, list, delete]
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxwarmpools]
+  resourceNames: [ail]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-claims, namespace: ail-agent-sandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-claims}
+subjects:
+- {kind: ServiceAccount, name: ail-claims, namespace: demo}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-claim-reader, namespace: ail-agent-sandbox}
+rules:
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxclaims]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-claim-reader, namespace: ail-agent-sandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-claim-reader}
+subjects:
+- {kind: ServiceAccount, name: ail-claim-reader, namespace: opensandbox-system}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ail-agent-sandbox, namespace: inference}
+spec:
+  podSelector:
+    matchLabels: {gateway.networking.k8s.io/gateway-name: inference-gateway}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: ail-agent-sandbox}
+    ports: [{port: 3128, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: sandbox-isolation, namespace: ail-agent-sandbox}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: demo}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: demo-app}
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: demo}
+      podSelector:
+        matchLabels: {app: release-console}
+    ports: [{port: 8080}, {port: 9090}]
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: opensandbox-system}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: opensandbox-mcp}
+    ports: [{port: 9090}]
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: inference}
+      podSelector:
+        matchLabels: {gateway.networking.k8s.io/gateway-name: inference-gateway}
+    ports: [{port: 3128, protocol: TCP}]

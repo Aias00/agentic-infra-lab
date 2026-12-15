@@ -1,7 +1,7 @@
 import MarkdownIt from "/static/vendor/markdown-it-15.0.3.mjs";
 import {changes, lang} from "/static/locale.js";
 import {t} from "./lab.js";
-import {releaseEvidence} from "/static/topology-data.mjs";
+import {releaseEvidence, sandboxBackend, modelGateway, agentHarness} from "/static/topology-data.mjs";
 import {mountTopology} from "/static/topology.js";
 import {renderModelUsage} from "/static/model-usage.js";
 
@@ -40,7 +40,7 @@ const activities = {
   diagnose: ["rollout.run_agent", "release-console → DeepSeek Harness"],
   runtime: ["rollout.runtime", "release-console → DeepSeek Harness"],
   close_runtime: ["rollout.close_runtime", "release-console → DeepSeek Harness"],
-  model: ["rollout.inference", "Agentgateway → llama.cpp"],
+  model: ["rollout.inference", "Agentgateway → Model API"],
   agent_tool: ["rollout.tools", "DeepSeek Harness → Agentgateway → release-reader"],
   retry: ["rollout.retry", "release-console → DeepSeek Harness"],
   snapshot: ["rollout.capture", "release-console → Agentgateway → release-reader"],
@@ -106,7 +106,9 @@ function showTimeline(data) {
     const toolKey = toolLabels[row.operation];
     const title = toolKey ? t(toolKey) + " · " + row.operation : t(key) + (row.operation ? " · " + row.operation : "");
     item.querySelector(".call-title").textContent = title;
-    item.querySelector(".call-route").textContent = route;
+    item.querySelector(".call-route").textContent = row.kind === "model" ? modelGateway(data.model_gateway, data.harness).request :
+      route.replaceAll("OpenSandbox", sandboxBackend(data.sandbox_backend).name)
+        .replaceAll("DeepSeek Harness", agentHarness(data.harness));
     const finding = item.querySelector(".call-finding");
     finding.textContent = traceFinding(row);
     finding.hidden = !finding.textContent;
@@ -125,7 +127,13 @@ function showTimeline(data) {
 
 function show(data) {
   current = data;
-  updateTopology({...releaseEvidence(data), simulated: preview}, lang);
+  const sandbox = sandboxBackend(data.sandbox_backend);
+  byId("sandbox-backend").hidden = preview;
+  byId("sandbox-backend").textContent = `${agentHarness(data.harness)} · ${t("rollout.sandbox")} · ${sandbox.name} · gVisor` +
+    (data.model_gateway === "hiroute" ? " · HiRoute" : "");
+  byId("sandbox-runtime").textContent = `${sandbox.name} / gVisor`;
+  byId("agent-harness").textContent = agentHarness(data.harness);
+  updateTopology({...releaseEvidence(data), model_gateway: data.model_gateway, sandbox_backend: data.sandbox_backend, harness: data.harness, simulated: preview}, lang);
   byId("release-intro").hidden = preview;
   byId("release-preview").hidden = !preview;
   byId("release-task").hidden = preview;

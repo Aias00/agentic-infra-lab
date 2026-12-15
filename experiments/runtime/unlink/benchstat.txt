@@ -1,0 +1,14 @@
+                                 │    before    │                after                │
+                                 │    sec/op    │    sec/op     vs base               │
+UnlinkAtEmpty/work-base            965.2µ ± 10%   964.5µ ±  7%       ~ (p=0.924 n=36)
+UnlinkAtEmpty/work-live            948.3µ ±  8%   925.5µ ±  7%       ~ (p=0.391 n=36)
+UnlinkAtEmpty/ram                  651.3µ ±  8%   705.0µ ± 10%  +8.25% (p=0.045 n=36)
+SmallFiles4KFirst/pathlib          20.60m ±  6%   20.30m ± 10%       ~ (p=0.628 n=18)
+SmallFiles4KFirst/unlink           2.339m ±  9%   2.140m ±  8%       ~ (p=0.134 n=18)
+SmallFiles4KFirst/tmpfs_pathlib    16.99m ± 24%   17.70m ± 10%       ~ (p=0.719 n=18)
+SmallFiles4KFirst/tmpfs_unlink     1.055m ± 12%   1.089m ± 13%       ~ (p=0.323 n=18)
+SmallFiles4KRepeat/pathlib         19.79m ±  4%   19.26m ±  4%       ~ (p=0.095 n=36)
+SmallFiles4KRepeat/unlink          2.389m ±  6%   2.187m ±  5%  -8.48% (p=0.002 n=36)
+SmallFiles4KRepeat/tmpfs_pathlib   18.27m ±  4%   17.28m ±  5%       ~ (p=0.557 n=36)
+SmallFiles4KRepeat/tmpfs_unlink    1.127m ± 12%   1.031m ± 11%       ~ (p=0.477 n=36)
+geomean                            3.297m         3.227m        -2.12%

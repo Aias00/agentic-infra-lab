@@ -207,9 +207,9 @@ class Console:
         await self.telemetry.export(run.trace, [root, *run.spans], service_name="release-console")
 
     async def diagnose(self, run, question):
-        from .sandboxes import JobSandbox
+        from .sandboxes import job_sandbox
 
-        runtime = agent.Runtime(self.settings, "release-" + run.trace, run.header,
+        runtime = agent.new_runtime(self.settings, "release-" + run.trace, run.header,
                                 system_prompt=PROMPT, mcp_path=MCP_PATH, warm_up=False, model_proxy=self.model_proxy)
         loop = asyncio.get_running_loop()
 
@@ -241,7 +241,7 @@ class Console:
                     if clarification:
                         run.summary = clarification
             with run.stage("sandbox") as validation:
-                box = JobSandbox(self.settings)
+                box = job_sandbox(self.settings)
                 try:
                     with run.stage("allocate") as allocation:
                         run.sandbox_id = await box.create(owner="release-console")
@@ -399,12 +399,14 @@ class Console:
         return FileResponse(STATIC.with_name(name), headers={"cache-control": "no-cache"})
 
     def public(self):
-        return {**self.current.public(), "busy": self.task is not None and not self.task.done()}
+        return {**self.current.public(), "harness": self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
+                "model_gateway": self.settings.model_gateway, "busy": self.task is not None and not self.task.done()}
 
     async def state(self, request):
         run = self.current
         if run is None:
-            return JSONResponse({"state": "idle"})
+            return JSONResponse({"state": "idle", "harness": self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
+                                 "model_gateway": self.settings.model_gateway})
         now = time.monotonic()
         if (self.settings.jaeger_url and now >= run.next_trace_read and
                 (run.state == "diagnosing" or now < run.trace_read_until)):
@@ -440,8 +442,8 @@ async def serve():
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = Settings()
-    async with httpx.AsyncClient(timeout=settings.agent_timeout_seconds) as client:
-        proxy = ModelProxy(settings.gateway_url, client)
+    async with httpx.AsyncClient(timeout=settings.agent_timeout_seconds, trust_env=False) as client:
+        proxy = ModelProxy.for_settings(settings, client)
         console = Console(settings, proxy)
         web = uvicorn.Server(uvicorn.Config(console.app(), host="0.0.0.0", port=8080, access_log=False))
         await asyncio.gather(proxy.server().serve(), web.serve())
