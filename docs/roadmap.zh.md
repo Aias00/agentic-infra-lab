@@ -10,7 +10,7 @@ title: 未来计划
 | --- | --- | --- |
 | 云上基础设施 | 设计采用 Vultr VPC，部署 K3s 控制面和一台 L40S GPU 工作节点。`external-api`、`minimal`、`full` profile 已固定 Chart 和清单版本，并有离线渲染和检查记录。资源开通仍为占位命令，尚无 Terraform 实现。 | 在干净环境中开通资源并应用 profile，验证目标集群的节点、网络边界、GPU 访问及两个演示的完整调用链。 |
 | 自托管推理与 GPU 共享 | 云上 profile 规划了 vLLM 语言模型服务、vLLM-Omni 图像服务、HAMi GPU 分配和 llm-d Endpoint Picker 路由。Local profile 可单独启动 llm-d 模拟池，用合成 token 与延迟观察路由决策。 | 在真实 GPU 中运行固定版本的模型，验证驱动和设备接入，用真实推理重做负载测试。以实际资源开销和延迟复核图像、语音模型选择。 |
-| 沙箱运行时及管理器 | 已部署基线是 gVisor。本地脚本接受 `runc` 供比对。Kata 需要支持嵌套虚拟化的节点，OrbStack 自动化入口会拒绝该选项。Kata、Agent Substrate 和 `kubernetes-sigs/agent-sandbox` 有早期探测或选型记录。 | 针对每个替代方案单独验证完整工作流、出站隔离和资源开销。 |
+| 沙箱运行时及管理器 | 已部署基线是 gVisor。本地脚本接受 `runc` 供比对。Kata 需要支持嵌套虚拟化的节点，OrbStack 自动化入口会拒绝该选项。2026-12-14，在 ARM64 Kind 上用 gVisor [对比了两个沙箱管理器](../experiments/README.zh.md)，覆盖启动、文件、命令、回收、出站和空闲开销。Kata 和 Agent Substrate 有早期探测或选型记录。 | 针对每个替代方案单独验证完整工作流、出站隔离和资源开销。 |
 | Agent 平台 | `full` profile 保留 kagent 和其 Agent Substrate 依赖的独立集成。`make deploy-kagent PROFILE=full` 使用当前 kubeconfig 上下文，属于实验安装路径。 | 验证 kagent 管理的工作负载能否正确路由模型和工具、执行访问策略并记录追踪。 |
 | 持久化上下文 | PowerContext 和 seekdb 有清单和 Harness 接入设计。本地节点没有预先构建并导入未发布的镜像时会跳过 PowerContext。两个演示均不依赖它。 | 构建 arm64 镜像并部署，验证不同 Agent 任务之间的上下文写入和读取。 |
 | 可观测性及并发 | 当前演示使用网关和应用遥测。早期设计还研究了 Agent Substrate、采集器及推理侧埋点替代方案。其他图像适配器也有不同程度的本地运行或模拟记录。 | 为各候选栈验证端到端指标和 span。测量并发任务的延迟、资源使用与恢复情况，并和 Local 基线对照。 |

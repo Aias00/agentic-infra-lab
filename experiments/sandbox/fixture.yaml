@@ -1,0 +1,139 @@
+# Temporary test client. The sandbox Pods get neither its credentials nor an API token.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-compare, namespace: ail-compare}
+rules:
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxclaims]
+  verbs: [create, get, delete]
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxwarmpools]
+  resourceNames: [ail]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-compare, namespace: ail-compare}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-compare}
+subjects:
+- {kind: ServiceAccount, name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-compare, namespace: opensandbox}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-compare, namespace: opensandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-compare}
+subjects:
+- {kind: ServiceAccount, name: ail-compare, namespace: opensandbox-system}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: sandbox-isolation, namespace: ail-compare}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: opensandbox-system}
+      podSelector:
+        matchLabels: {app: ail-compare}
+    ports: [{port: 8080}, {port: 9090}]
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: inference}
+      podSelector:
+        matchLabels: {gateway.networking.k8s.io/gateway-name: inference-gateway}
+    ports: [{port: 3128, protocol: TCP}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ail-compare
+  namespace: opensandbox-system
+  labels: {app: ail-compare}
+spec:
+  activeDeadlineSeconds: 5400
+  restartPolicy: Never
+  serviceAccountName: ail-compare
+  nodeSelector: {agentic-infra-lab/gvisor: "true"}
+  containers:
+  - name: client
+    image: docker.io/library/ail-demo:dev
+    imagePullPolicy: Never
+    command: [sleep, "5300"]
+    securityContext: {runAsUser: 10001, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+    env:
+    - name: COMPARISON_RUN
+      valueFrom: {fieldRef: {fieldPath: "metadata.labels['ail.run']"}}
+    - name: WORKER
+      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+    - {name: GATEWAY, value: "GATEWAY_IP"}
+    - name: AIL_OPENSANDBOX_API_KEY
+      valueFrom: {secretKeyRef: {name: opensandbox-api-key, key: api-key}}
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata: {name: ail, namespace: ail-compare}
+spec:
+  networkPolicyManagement: Unmanaged
+  podTemplate:
+    metadata:
+      labels: {app: ail-sandbox}
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext: {runAsNonRoot: true, fsGroup: 10001}
+      initContainers:
+      - name: inject
+        image: registry.k8s.io/agent-sandbox/sandboxd:SANDBOXD_VERSION
+        imagePullPolicy: IfNotPresent
+        command: [sh, -ec, "cp /usr/local/bin/sandboxd /bin-share/sandboxd"]
+        securityContext: &security
+          runAsUser: 10001
+          runAsGroup: 10001
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        volumeMounts: [{name: binary, mountPath: /bin-share}]
+      containers:
+      - name: sandbox
+        image: docker.io/library/ail-demo:dev
+        imagePullPolicy: Never
+        command: [/bin-share/sandboxd, --root-dir=/work]
+        securityContext: *security
+        resources:
+          requests: {cpu: "1", memory: 512Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        env:
+        - {name: http_proxy, value: "http://GATEWAY_IP:3128"}
+        - {name: https_proxy, value: "http://GATEWAY_IP:3128"}
+        - {name: HTTP_PROXY, value: "http://GATEWAY_IP:3128"}
+        - {name: HTTPS_PROXY, value: "http://GATEWAY_IP:3128"}
+        readinessProbe:
+          httpGet: {path: /v1/health, port: 8080}
+          periodSeconds: 1
+        volumeMounts: [{name: binary, mountPath: /bin-share, readOnly: true}]
+      volumes: [{name: binary, emptyDir: {}}]
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata: {name: ail, namespace: ail-compare}
+spec:
+  replicas: 0
+  sandboxTemplateRef: {name: ail}
