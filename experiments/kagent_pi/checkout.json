@@ -1,0 +1,1 @@
+{"deployment": "checkout", "containerPort": 8080, "probePort": 8081, "readyReplicas": 0}

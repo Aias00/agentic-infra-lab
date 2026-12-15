@@ -1,0 +1,2 @@
+atelet:
+  extraArgs: [--localhost-registry-replacement=kind-registry.ate-system.svc.cluster.local:5000]

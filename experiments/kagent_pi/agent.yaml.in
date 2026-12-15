@@ -1,0 +1,42 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata: {name: pi-hiroute, namespace: kagent}
+spec:
+  provider: OpenAI
+  model: hiroute-kubernetes-fixed-native
+  apiKeySecret: pi-hiroute
+  apiKeySecretKey: OPENAI_API_KEY
+  openAI:
+    apiFormat: chatCompletions
+    baseUrl: http://host.docker.internal:18317/v1
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata: {name: pi, namespace: kagent}
+spec:
+  byo: {}
+  workload:
+    image: localhost:5001/ail/pi@IMAGE_DIGEST
+    command: ["/opt/pi/adapter"]
+  env:
+    - {name: AIL_PI_BASE_URL, value: "http://host.docker.internal:18317/v1"}
+    - {name: AIL_PI_MODEL, value: hiroute-kubernetes-fixed-native}
+  substrate:
+    workerPoolRef: {name: pi-worker}
+    snapshotPolicy: {location: "s3://ate-snapshots/kagent/"}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata: {name: pi-checkout, namespace: kagent}
+spec:
+  description: Read-only diagnosis of a captured checkout Deployment
+  modelConfig: {name: pi-hiroute}
+  systemPrompt: Inspect the checkout snapshot using read_checkout. Do not modify the cluster.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata: {name: pi-checkout, namespace: kagent}
+spec:
+  template:
+    ref: {name: pi-checkout}
+  harnessRef: {name: pi}

@@ -1,0 +1,6 @@
+ateApi:
+  extraArgs: [--template-resync-interval=500ms]
+otel:
+  metrics: {enabled: false}
+  logs: {enabled: false}
+  traces: {enabled: false}

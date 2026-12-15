@@ -473,5 +473,9 @@
  "presenter.run": "Run progress",
  "theme.dark_mode": "Dark mode",
  "rollout.preview": "Read-only preview. Connect to the lab cluster to run the drill.",
- "presenter.prompt": "Image prompt"
+ "presenter.prompt": "Image prompt",
+ "hub.sre": "AI SRE joint investigation",
+ "hub.sre_desc": "Three kagent-managed Pi agents compare live Kubernetes, metrics and logs evidence to investigate a service incident.",
+ "hub.sre_open": "Start a joint investigation",
+ "hub.sre_visual": "Three reports, one investigation"
 }

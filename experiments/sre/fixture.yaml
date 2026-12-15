@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ail-sre
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: sre-reader, namespace: ail-sre}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: sre-reader, namespace: ail-sre}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [orders, inventory]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [services, endpoints]
+    resourceNames: [inventory]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: sre-reader, namespace: ail-sre}
+subjects:
+  - {kind: ServiceAccount, name: sre-reader, namespace: ail-sre}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: sre-reader}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: inventory, namespace: ail-sre}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: sre-inventory}
+  template:
+    metadata:
+      labels: {app: sre-inventory}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: inventory
+          image: docker.io/library/ail-demo:pi-opensandbox
+          imagePullPolicy: Never
+          command: [python3, -B, /code/fixture.py]
+          env: [{name: FIXTURE_ROLE, value: inventory}]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /ready, port: 8081}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 10m, memory: 40Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+          securityContext:
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: code, mountPath: /code, readOnly: true}]
+      volumes: [{name: code, configMap: {name: sre-fixture}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: inventory, namespace: ail-sre}
+spec:
+  selector: {app: sre-inventory}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: orders, namespace: ail-sre}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: sre-orders}
+  template:
+    metadata:
+      labels: {app: sre-orders}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: orders
+          image: docker.io/library/ail-demo:pi-opensandbox
+          imagePullPolicy: Never
+          command: [python3, -B, /code/fixture.py]
+          env: [{name: FIXTURE_ROLE, value: orders}]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {cpu: 500m, memory: 160Mi}
+          securityContext:
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: code, mountPath: /code, readOnly: true}]
+      volumes: [{name: code, configMap: {name: sre-fixture}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+  namespace: ail-sre
+  labels: {app: sre-orders}
+spec:
+  selector: {app: sre-orders}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: sre-orders, namespace: ail-sre}
+spec:
+  selector:
+    matchLabels: {app: sre-orders}
+  endpoints:
+    - {port: http, path: /metrics, interval: 5s, scrapeTimeout: 3s}

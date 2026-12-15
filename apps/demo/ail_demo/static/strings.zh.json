@@ -473,5 +473,9 @@
  "presenter.run": "任务进度",
  "theme.dark_mode": "深色模式",
  "rollout.preview": "只读预览。连接实验集群后，可以运行排障演练。",
- "presenter.prompt": "图像提示词"
+ "presenter.prompt": "图像提示词",
+ "hub.sre": "AI SRE 联合排障",
+ "hub.sre_desc": "三个由 kagent 托管的 Pi Agent 并行读取 Kubernetes、指标和日志，汇总服务故障的实时证据。",
+ "hub.sre_open": "开始联合排障",
+ "hub.sre_visual": "三份报告，一次联合调查"
 }

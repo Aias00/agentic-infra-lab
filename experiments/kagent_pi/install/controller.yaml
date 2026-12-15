@@ -1,0 +1,11 @@
+ui:
+  replicas: 0
+kagent-tools:
+  enabled: false
+harnesses:
+  enabled: false
+substrateWorkerPool:
+  create: false
+controller:
+  image:
+    pullPolicy: IfNotPresent

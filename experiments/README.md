@@ -394,3 +394,68 @@ python3 -B -m unittest experiments.substrate.test_summary
 ```
 
 The [live runner](substrate/run.py) assumes a preconfigured lab. It does not provision the cluster or managers. Follow the [upstream Kind guide](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/get-started/quickstart.md) using gVisor, Agentgateway and the `atenet-client` identity. Install OpenSandbox with Local's gVisor values, forward its server on 19314 and provide a dedicated `ail-comparison` Secret with key `api-key` in `ate-system`. The [client](substrate/client.yaml) needs Python and Pillow from the test image. Build `ail-substrate-bench:ab2` from the [Dockerfile](substrate/Dockerfile) and provide the same image to the node and test registry. Create the `ail-runtime` namespace and atespace, apply the [pool](substrate/pool.yaml) and replace the [template](substrate/template.yaml) placeholder with the image reference by digest. Name the second template `bench-cold` and set `snapshotConfig.goldenSnapshotConfig.mode=GOLDEN_SNAPSHOT_MODE_DISABLED`. Use `--pairs 12 --template bench-v2` or `--pairs 12 --template bench-cold` with `--key-file` pointing to the dedicated key file. The runner needs httpx, kubectl and kubectl-ate. This fixed workload did not test concurrency limits, malicious code or complete agent workflows.
+
+## Pi as a kagent Harness
+
+On 2026-12-15, kagent 1.0.1 launched a Pi Agent Core 0.83.0 runtime through its BYO Harness in a dedicated ARM64 Kind v1.35.0 cluster. The kagent controller, PostgreSQL and a single Substrate 1.0.0 gVisor worker ran alongside the original lab. The two demo deployments kept their own Pi processes.
+
+**Scope.** The [adapter](kagent_pi/adapter/main.go) uses kagent's Go bootstrap and private A2A server. Each request starts one [Pi turn](kagent_pi/turn.mjs) with only one read-only tool. The tool reads the [captured checkout ports and ready count](kagent_pi/checkout.json) packaged with the image. Pi gets no kubeconfig. The actor uses a credential placeholder. The Substrate gateway injects the HiRoute credential for the configured destination. This trial used a local HTTP endpoint, with no MCP, live Kubernetes lookup or write operation.
+
+**Observed.** The controller reported a ready golden snapshot. Four separate managed tasks completed, including a follow-up in the same session and two CLI requests. Each reported two HiRoute calls and one tool read, identifying probe 8081 and serving port 8080. Resending the first A2A message with the same message ID returned the same task, context and reply. A new message in that context returned a new task. The [smoke record](kagent_pi/records/smoke.json) separates this from the standalone adapter test. This checks session routing, without demonstrating exactly-once tool execution or Pi memory across turns.
+
+The [trial script](kagent_pi/try.sh) only targets `ail-kagent-pi` on Colima `hiroute-k8s`. It uses a temporary kubeconfig and loopback port forward. The second command creates a session and calls the configured model, which may cost money.
+
+```sh
+experiments/kagent_pi/try.sh status
+experiments/kagent_pi/try.sh ask
+```
+
+To reproduce the setup, use the [separate Kind configuration](substrate/kind.yaml) and [kagent install settings](kagent_pi/install/config.yaml). The CLI dry-run values matched the local cached charts. This experiment disabled the UI and default Harnesses. It used an isolated local registry at `kind-registry.ate-system.svc.cluster.local:5000` and the [worker pool](kagent_pi/pool.yaml) with the verified v7 ARM64 archive in the lab's RustFS bucket. The [build script](kagent_pi/build.sh) requires Go with race support, Docker and the existing ARM64 `ail-demo:pi-opensandbox` image. Serve its OCI image as `ail/pi` in that registry and replace `IMAGE_DIGEST` in the [manifest](kagent_pi/agent.yaml.in) with the manifest digest including `sha256:`. Supply Secret `pi-hiroute` in namespace `kagent` with key `OPENAI_API_KEY`. Keep the model name and URL in the Harness and ModelConfig in sync. This is a local experiment with a preconfigured cluster.
+
+## Live rollout diagnosis with kagent and Pi
+
+On 2026-12-15 the rollout UI switched to `pi-release`. Unlike the snapshot smoke test, the [live Pi turn](kagent_pi/live.mjs) discovers and calls read-only Agentgateway tools through a [restricted relay](kagent_pi/relay.py). A second authenticated relay sends the console's request to kagent over A2A. The [console client](../apps/demo/ail_demo/kagent_runtime.py) validates the returned events and model usage. Events appear when the turn returns, with tool timestamps measured inside the actor. Each turn uses a new Pi child process.
+
+The console independently rereads deployment, pods, events and endpoints, checks them in a fresh OpenSandbox with gVisor and requests sandbox deletion. All 12 diagnoses stopped at operator confirmation with the same 8081 to 8080 proposal. The separate entry-point check matched the A2A task and three MCP reads by trace ID. No repair or reset was requested. The photo demo and the previous console retained their state.
+
+| Median over six pairs | Native Pi | kagent + Pi | Median paired change |
+| --- | ---: | ---: | ---: |
+| Request to confirmation, ms | 7,890.5 | 8,341.5 | +913.5 |
+| Agent diagnosis, ms | 4,633.5 | 5,022 | +451.5 |
+| Sandbox validation and disposal request, ms | 2,800.5 | 2,915 | +144.5 |
+| Total tokens | 2,368.5 | 2,359.5 | −5 |
+
+[Paired records](kagent_pi/records/diagnosis.jsonl) use the same Chinese question, Pi version, HiRoute model, Agentgateway endpoint and validation code. Each arm completed 18 of 18 model calls. Order alternated. Timings include 100 ms status polling. Subtract within each pair before taking the median. The managed path includes cross-cluster hops and session creation. Model latency varies. These figures cannot isolate controller overhead.
+
+Use [switch.sh](kagent_pi/switch.sh) to change the Service selector without restarting the photo app. A temporary route serves only the updated topology module. The approval policy permits the managed console to reach the existing scoped writer and checkout. Neither relay receives that permission. Switch to native before rebuilding, benchmarking or removing the test cluster. The live comparison sends billable model requests.
+
+```sh
+experiments/kagent_pi/switch.sh status
+python3 -B experiments/kagent_pi/summary.py
+PYTHONPATH=apps/demo python3 -B -m unittest experiments.kagent_pi.test_live
+experiments/kagent_pi/switch.sh native
+python3 -B experiments/kagent_pi/compare.py --live --pairs 6 > .out/pi-release-repeat.jsonl
+experiments/kagent_pi/switch.sh managed
+```
+
+The [deployment helper](kagent_pi/deploy_live.sh) assumes both previous lab clusters, the smoke-test image and registry, the demo Pi image on the original nodes and the registry pod's Python image in the kagent cluster. The shared Docker network resolves the two control-plane names. The HTTP NodePorts 32082 and 32083 use separate random keys and are intended only for this private lab. The helper assembles the individual deployment steps used here. The combined script has only been syntax-checked. The two controller copies mount the demo source from a ConfigMap. Rebuilding them resets their own in-memory runs.
+
+## Three-agent AI SRE investigation
+
+On 2026-12-15, the third demo ran at [the local SRE page](http://127.0.0.1:8088/demos/sre/) in the same two Kind clusters. The [fixture](sre/fixture.yaml) deliberately leaves inventory at 0/1 in namespace `ail-sre`. It serves port 8080 while its readiness probe uses 8081. The orders service generates low-rate synthetic HTTP requests. Those requiring inventory return 503 while independent ones succeed. These responses and the telemetry are real lab traffic. The unrelated checkout fixture is unchanged.
+
+The [coordinator](sre/coordinator.py) starts three kagent Agents concurrently with distinct A2A contexts. Each Pi [turn](sre/turn.mjs) has exactly one tool bound to its role. Kubernetes gets only named resources, Prometheus supplies two-minute estimated request counts and the [single-node Loki](sre/loki.yaml) query returns at most 12 sanitized recent log entries. Separate gateway credentials bind each Agent to its own source. The [reader](sre/reader.py) accepts no arbitrary query or resource name. These tools use the lab's HTTP evidence endpoint, without the rollout demo's MCP route.
+
+The coordinator returns all three reports and structured observations to the Kubernetes Agent in its original A2A context. This review uses no tools and adds no fourth Agent. Pi starts fresh for the turn, so the reports are included explicitly. The evidence check tests the workload state, successful and failing requests, log correlation, and mentions of the affected service, status and ports. It does not grade every assertion in the answer. An incomplete investigation skips review. No write or repair actions are offered.
+
+In the [recorded browser run](sre/records/zh-run.json), three reads and seven HiRoute model calls completed in 8.518 seconds including 2.255 seconds for review. Prometheus estimated a 66.86% error fraction. Eight of twelve sampled log entries linked 503 to inventory. The review recommended correcting the probe to 8080. This single run is not a speed comparison.
+
+The [lab script](sre/lab.sh) assumes the existing Pi trial, its registry and cached ARM64 images, the existing monitoring stack and the shared Docker network. The extra WorkerPool, Loki and traffic generator remain active. Loki uses ephemeral storage with 24-hour retention. HTTP NodePorts 32084 and 32085 require separate credentials and are for this private lab only. The new catalog card is enabled by the [route overlay](sre/route.yaml). The web console keeps the latest run in memory. Starting an investigation calls the configured model and may incur charges.
+
+```sh
+experiments/sre/lab.sh status
+python3 -B -m unittest experiments.sre.test_evidence experiments.sre.test_coordinator
+node --test experiments/sre/turn.test.mjs
+# Apply to the prepared private lab
+experiments/sre/lab.sh deploy
+```

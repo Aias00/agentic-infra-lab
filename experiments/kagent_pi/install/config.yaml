@@ -1,0 +1,16 @@
+# For an empty, dedicated cluster with the PodCertificateRequest APIs.
+install:
+  defaultModelProvider: OpenAI
+  kagent:
+    repository: oci://ghcr.io/kagent-dev/kagent/helm/
+    version: "1.0.1"
+    valuesFiles: [controller.yaml]
+  substrate:
+    repository: oci://ghcr.io/kagent-dev/substrate/helm/
+    version: "1.0.0"
+    valuesFiles: [sub.yaml]
+  atelet:
+    valuesFiles: [atelet.yaml]
+  podCertificate:
+    repository: oci://ghcr.io/kagent-dev/substrate/helm/
+    version: "1.0.0"

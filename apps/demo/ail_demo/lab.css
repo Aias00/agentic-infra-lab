@@ -233,3 +233,18 @@ body[data-release-preview] .release-grid { grid-template-areas: "result trace"; 
   .call-meter { width: 54px; }
 }
 .call-finding { grid-column: 1 / -1; color: #e1ebff; font: .8rem/1.5 var(--mono); }
+
+/* Only the optional SRE deployment enables this third catalog card. */
+.demo-card[data-sre][hidden] { display: none; }
+.demo-grid.with-sre{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sre-visual{display:grid;place-items:center;padding:24px;background:#e7eef8;color:#173b6a}
+.sre-mini{width:100%;max-width:305px;font:600 .72rem/1.5 var(--mono);text-align:center}
+.sre-mini-source{display:flex;justify-content:space-between;gap:6px}
+.sre-mini-source span{padding:8px 7px;background:#fff;border:1px solid #b5c8e3;border-radius:6px}
+.sre-mini-lines{width:68%;height:36px;border:1px solid #9bb6d9;border-top:0;border-radius:0 0 8px 8px;margin:0 auto 18px;position:relative}
+.sre-mini-lines::after{content:"";position:absolute;left:50%;top:100%;height:18px;border-left:1px solid #9bb6d9}
+.sre-mini-outcome{background:#1d416f;color:#fff;border-radius:6px;padding:9px 10px}
+:root[data-theme="dark"] .sre-visual{background:#1b2d47;color:#d4e4ff}
+:root[data-theme="dark"] .sre-mini-source span{background:#263f61;border-color:#637da1}
+@media(max-width:1000px){.demo-grid.with-sre{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-grid.with-sre .demo-card:last-child{grid-column:1 / -1}.demo-grid.with-sre .demo-card:last-child .card-visual{height:185px}}
+@media(max-width:650px){.demo-grid.with-sre{grid-template-columns:minmax(0,1fr)}.demo-grid.with-sre .demo-card:last-child{grid-column:auto}}

@@ -398,3 +398,68 @@ python3 -B -m unittest experiments.substrate.test_summary
 ```
 
 [实测入口](substrate/run.py)针对预置的实验集群，未自动安装集群或两套管理器。按[上游 Kind 安装说明](https://github.com/agent-substrate/substrate/blob/v1.0.1/docs/get-started/quickstart.md)使用 gVisor、Agentgateway 和 `atenet-client` 身份。按 Local 的 gVisor 配置部署 OpenSandbox，使用 19314 端口转发 Server，并在 `ate-system` 提供只限实验的 `ail-comparison` Secret（键为 `api-key`）。[客户端](substrate/client.yaml)只需测试镜像里的 Python 和 Pillow。根据 [Dockerfile](substrate/Dockerfile) 构建 `ail-substrate-bench:ab2`，向节点和测试镜像仓库提供同一镜像。创建 `ail-runtime` 命名空间和同名 atespace，配置[工作池](substrate/pool.yaml)，将[模板](substrate/template.yaml)中的占位符替换为带摘要的镜像引用。第二份模板命名为 `bench-cold`，设置 `snapshotConfig.goldenSnapshotConfig.mode=GOLDEN_SNAPSHOT_MODE_DISABLED`。每批使用 `--pairs 12 --template bench-v2` 或 `--pairs 12 --template bench-cold` 及 `--key-file` 指定实验密钥文件。运行需要 httpx、kubectl 和 kubectl-ate。该实验只验证固定负载，未测试并发上限、恶意代码或完整 Agent 工作流。
+
+## 由 kagent 托管 Pi
+
+2026-12-15 在独立的 ARM64 Kind v1.35.0 集群上，kagent 1.0.1 通过自定义 Harness 启动 Pi Agent Core 0.83.0。实验部署了 kagent 控制器、PostgreSQL 和一个 Substrate 1.0.0 的 gVisor Worker。原集群的两个演示继续自行管理 Pi 进程。
+
+**范围。** [适配器](kagent_pi/adapter/main.go)复用 kagent 官方 Go 启动过程和私有 A2A 服务。每轮创建一个[Pi 子进程](kagent_pi/turn.mjs)，只提供一个只读工具，读取打包进镜像的 [checkout 端口及就绪副本数快照](kagent_pi/checkout.json)。Pi 不持有 kubeconfig。运行时使用占位凭据，Substrate 网关向指定目的地注入 HiRoute 凭据。实验使用本机 HTTP 地址，未接入 MCP，未实时读写 Kubernetes。
+
+**结果。** 控制器报告模板快照已就绪。4 个独立托管任务均完成，包括同会话追问和两次 CLI 调用。每次都记录到 2 次 HiRoute 模型调用和 1 次工具读取，识别出探针端口 8081、容器服务端口 8080。相同消息 ID 的首条 A2A 请求重发后，任务 ID、上下文 ID 和回复相同。同一上下文的新消息获得新任务 ID。[验证记录](kagent_pi/records/smoke.json)单列了独立模式的测试。这验证了会话路由，尚未证明工具只执行一次或 Pi 能跨轮记忆。
+
+[试用脚本](kagent_pi/try.sh)只访问 Colima 的 `hiroute-k8s` 中的独立集群 `ail-kagent-pi`，使用临时 kubeconfig 和回环端口转发。第二条命令会创建会话并调用已配置的模型，可能计费。
+
+```sh
+experiments/kagent_pi/try.sh status
+experiments/kagent_pi/try.sh ask
+```
+
+复建时参考[独立 Kind 配置](substrate/kind.yaml)及 [kagent 安装配置](kagent_pi/install/config.yaml)。CLI 试渲染值与本机缓存的 Chart 一致，实验关闭 UI 和默认 Harness。独立镜像仓库地址为 `kind-registry.ate-system.svc.cluster.local:5000`，[工作池](kagent_pi/pool.yaml)使用实验 RustFS 桶中已核验的 v7 ARM64 包。[构建脚本](kagent_pi/build.sh)依赖支持竞态检查的 Go、Docker 和已有的 ARM64 镜像 `ail-demo:pi-opensandbox`。将生成的 OCI 镜像以 `ail/pi` 提供给该仓库，在[清单](kagent_pi/agent.yaml.in)中用含 `sha256:` 的清单摘要替换 `IMAGE_DIGEST`。在 `kagent` 命名空间提供名为 `pi-hiroute` 的 Secret，键为 `OPENAI_API_KEY`。Harness 和 ModelConfig 的模型名及 URL 要保持一致。该实验需要预置以上环境。
+
+## kagent 与 Pi 实时排障
+
+2026-12-15，原排障入口已切换至 `pi-release`。与快照测试不同，[实时 Pi 进程](kagent_pi/live.mjs)通过[受限转发服务](kagent_pi/relay.py)发现并调用 Agentgateway 的只读工具。另一条独立鉴权的转发路径把控制台请求通过 A2A 送给 kagent。[控制台客户端](../apps/demo/ail_demo/kagent_runtime.py)核对返回的工具事件与模型用量。整轮返回后才显示工具事件，时间戳在执行端采集。每轮使用新的 Pi 子进程。
+
+控制台独立重读 deployment、pods、events、endpoints，在新建的 OpenSandbox + gVisor 沙箱中验证，再请求回收。12 次诊断均停在人工确认，建议把探针端口从 8081 改为 8080。另从原网页入口实测，按 Trace ID 核对了 A2A 任务和三次 MCP 读取。未请求修复或重置。照片演示和原控制台保留已有状态。
+
+| 六轮配对中位数 | 原生 Pi | kagent + Pi | 配对差中位数 |
+| --- | ---: | ---: | ---: |
+| 请求到等待确认，毫秒 | 7,890.5 | 8,341.5 | +913.5 |
+| Agent 诊断，毫秒 | 4,633.5 | 5,022 | +451.5 |
+| 沙箱校验及请求回收，毫秒 | 2,800.5 | 2,915 | +144.5 |
+| 总 token | 2,368.5 | 2,359.5 | −5 |
+
+[逐轮记录](kagent_pi/records/diagnosis.jsonl)使用相同中文问题、Pi 版本、HiRoute 模型、Agentgateway 端点和验证代码。两侧各 18 次模型调用均成功。逐轮交换顺序，计时包含 100 毫秒间隔的状态轮询。每轮先算托管减原生，再取中位数。托管路径包含跨集群转发和会话创建，模型延迟也有波动，不能把差值全部归到控制器。
+
+[切换脚本](kagent_pi/switch.sh)修改 Service 选择器，无需重启照片应用。临时路由只分发更新后的拓扑模块。审批相关网络策略允许托管控制台访问已有的受限写入服务和 checkout，两条转发服务均无此权限。重建、复跑对照或移除测试集群前先切回原生。实测会调用模型，可能计费。
+
+```sh
+experiments/kagent_pi/switch.sh status
+python3 -B experiments/kagent_pi/summary.py
+PYTHONPATH=apps/demo python3 -B -m unittest experiments.kagent_pi.test_live
+experiments/kagent_pi/switch.sh native
+python3 -B experiments/kagent_pi/compare.py --live --pairs 6 > .out/pi-release-repeat.jsonl
+experiments/kagent_pi/switch.sh managed
+```
+
+[部署脚本](kagent_pi/deploy_live.sh)依赖前述两个集群、快照试验的镜像与仓库、原节点上的演示 Pi 镜像和 kagent 集群中仓库 Pod 所用的 Python 镜像。共享 Docker 网络可解析两个控制面节点名。HTTP NodePort 32082 和 32083 各用独立随机密钥，仅适用于此私有实验环境。实际部署逐步执行，合并后的脚本仅做过语法检查。两个测试控制台通过 ConfigMap 挂载代码，重建会重置各自的内存任务。
+
+## 三个 Agent 联合排障
+
+2026-12-15，第三个 Demo 已在前述两个 Kind 集群上运行，可打开[本地联合排障页面](http://127.0.0.1:8088/demos/sre/)。[故障样例](sre/fixture.yaml)位于独立命名空间 `ail-sre`。inventory 监听 8080，就绪探针却访问 8081，故意保持 0/1 就绪。orders 低频发起合成 HTTP 请求，依赖 inventory 的请求返回 503，其余成功。响应和遥测来自实验环境的真实流量。原有 checkout 未改动。
+
+[调度程序](sre/coordinator.py)并行启动三个 kagent Agent，分别创建独立 A2A 上下文。每个 [Pi 进程](sre/turn.mjs)只拥有一个与角色绑定的工具。Kubernetes 只读取指定资源，Prometheus 提供两分钟内的估计请求数，[单节点 Loki](sre/loki.yaml)返回最近至多 12 条脱敏日志。网关按角色注入独立凭据，[取证服务](sre/reader.py)不接受任意查询或资源名。第三个 Demo 使用专用 HTTP 工具接口，未经过上一个排障 Demo 的 MCP 路由。
+
+调度程序把三方报告和结构化观测发回 Kubernetes Agent 原有的 A2A 上下文，由它进行不调用工具的复核，没有第四个 Agent。每轮新建 Pi 子进程，因此显式传递报告。证据校验检查工作负载状态、成功与失败请求、日志关联，以及结论是否提到相关服务、状态码和端口，不能保证回答中的每个判断都正确。任一调查未完成则跳过复核。页面不提供写入或修复操作。
+
+[浏览器实测](sre/records/zh-run.json)中，三次工具读取、七次 HiRoute 模型调用共用时 8.518 秒，包含 2.255 秒复核。Prometheus 估计 503 占比为 66.86%，12 条日志样本中 8 条把 503 关联到 inventory。复核建议将探针端口改为 8080。单次数据不能用于性能对比。
+
+[实验脚本](sre/lab.sh)需要已部署的 Pi 试验环境、镜像仓库、缓存的 ARM64 镜像、原有监控栈和共享 Docker 网络。额外工作池、Loki 和流量生成器保持运行。Loki 使用临时存储，配置 24 小时保留期。HTTP NodePort 32084、32085 使用独立凭据，仅适用于本机私有实验环境。[路由配置](sre/route.yaml)启用第三张首页卡片。控制台在内存保留最近一轮，发起调查会调用已配置模型，可能计费。
+
+```sh
+experiments/sre/lab.sh status
+python3 -B -m unittest experiments.sre.test_evidence experiments.sre.test_coordinator
+node --test experiments/sre/turn.test.mjs
+# 在已准备的私有实验环境中部署
+experiments/sre/lab.sh deploy
+```

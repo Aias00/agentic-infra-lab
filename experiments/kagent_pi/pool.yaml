@@ -1,0 +1,39 @@
+apiVersion: ate.dev/v1
+kind: SandboxConfig
+metadata:
+  name: ail-v7
+spec:
+  defaultVersion: v7
+  sandboxClass: gvisor
+  versions:
+  - assets:
+      arm64:
+        gvisor:
+          sha256: f702ae92ad7a0c4134be34ca23f52966dbb696db0c0f5b8ec439210ab2cd7c6a
+          url: s3://ail-assets/v7.tar.zstd
+    name: v7
+    state: Enabled
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  labels:
+    kagent.dev/worker-pool-name: pi-worker
+    kagent.dev/worker-pool-namespace: kagent
+  name: pi-worker
+  namespace: kagent
+spec:
+  replicas: 1
+  sandboxClasses:
+  - configRef:
+      name: ail-v7
+    name: gvisor
+  template:
+    resources:
+      limits:
+        cpu: '2'
+        memory: 2Gi
+      requests:
+        cpu: 250m
+        memory: 1Gi
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0

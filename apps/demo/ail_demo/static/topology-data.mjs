@@ -116,6 +116,7 @@ function modelUsageEvidence(edges, calls = []) {
 }
 
 export function agentHarness(harness) {
+  if (harness === "kagent-pi") return "kagent + Pi";
   return harness === "pi" ? "Pi" : "DeepSeek Harness";
 }
 

@@ -1,0 +1,165 @@
+{
+  "language": "zh",
+  "state": "done",
+  "agents": [
+    {
+      "role": "kubernetes",
+      "state": "done",
+      "elapsed_ms": 5442,
+      "summary": "Kubernetes 显示 inventory Deployment 0/1 就绪、可用，Service 的就绪端点也为 0，说明 inventory 没有健康的 Pod 在提供服务，orders 的 1/1 就绪并不能排除它受影响。但仅凭这一点无法确定 inventory 不可用的根因，也无法确定 orders 是否确实在报错、故障持续了多久，或与 503 比例的 Prometheus 指标对应。",
+      "model_calls": 2,
+      "tool_calls": 1,
+      "evidence": {
+        "role": "kubernetes",
+        "namespace": "ail-sre",
+        "collected_at": "2026-12-15T15:41:33.791973+00:00",
+        "source": "Kubernetes API",
+        "deployments": [
+          {
+            "name": "orders",
+            "desired": 1,
+            "ready": 1,
+            "available": 1,
+            "container_port": 8080,
+            "probe_port": "http"
+          },
+          {
+            "name": "inventory",
+            "desired": 1,
+            "ready": 0,
+            "available": 0,
+            "container_port": 8080,
+            "probe_port": 8081
+          }
+        ],
+        "inventory_service": {
+          "port": 8080,
+          "target_port": "http",
+          "ready_endpoints": 0
+        }
+      },
+      "error_code": null
+    },
+    {
+      "role": "metrics",
+      "state": "done",
+      "elapsed_ms": 5314,
+      "summary": "Prometheus 显示最近 120 秒窗口内 HTTP 503 占比约 66.9%，说明该服务窗口内过半请求返回 503。该来源仅提供聚合状态码比例，无法单独确定根因、受影响实例或与部署变更的关联。",
+      "model_calls": 2,
+      "tool_calls": 1,
+      "evidence": {
+        "role": "metrics",
+        "namespace": "ail-sre",
+        "collected_at": "2026-12-15T15:41:33.916986+00:00",
+        "source": "Prometheus",
+        "window_seconds": 120,
+        "requests_by_status": {
+          "200": 60.522,
+          "503": 122.087
+        },
+        "total_requests": 182.609,
+        "error_ratio": 0.6686
+      },
+      "error_code": null
+    },
+    {
+      "role": "logs",
+      "state": "done",
+      "elapsed_ms": 6250,
+      "summary": "日志样本显示订单服务的 503 均源自 inventory 依赖不可用（inventory_unavailable），期间仍夹杂 200 成功请求。该样本只能说明订单侧调用 inventory 失败的关联，无法单独确定 inventory 不可用的根因、影响范围或持续时长。",
+      "model_calls": 2,
+      "tool_calls": 1,
+      "evidence": {
+        "role": "logs",
+        "namespace": "ail-sre",
+        "collected_at": "2026-12-15T15:41:33.970896+00:00",
+        "source": "Loki",
+        "entries": [
+          {
+            "timestamp_ns": "1797349293671887796",
+            "status": 200,
+            "dependency": "none",
+            "error": null
+          },
+          {
+            "timestamp_ns": "1797349293018245170",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349292363578253",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349291708310836",
+            "status": 200,
+            "dependency": "none",
+            "error": null
+          },
+          {
+            "timestamp_ns": "1797349291054219711",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349290397353252",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349289742120752",
+            "status": 200,
+            "dependency": "none",
+            "error": null
+          },
+          {
+            "timestamp_ns": "1797349289089106543",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349288434170668",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349287775993876",
+            "status": 200,
+            "dependency": "none",
+            "error": null
+          },
+          {
+            "timestamp_ns": "1797349287121874876",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          },
+          {
+            "timestamp_ns": "1797349286466838625",
+            "status": 503,
+            "dependency": "inventory",
+            "error": "inventory_unavailable"
+          }
+        ],
+        "count": 12
+      },
+      "error_code": null
+    }
+  ],
+  "elapsed_ms": 8518,
+  "verified": true,
+  "review": {
+    "state": "done",
+    "elapsed_ms": 2255,
+    "summary": "最可能原因是inventory容器端口8080与探针端口8081不一致，导致Pod无法就绪、Service就绪端点为0。观察显示inventory 0/1就绪，orders日志中503均为inventory_unavailable，Prometheus窗口120秒内503占比约66.9%。建议将inventory探针端口改为8080，使其与容器端口及Service targetPort一致。缺少inventory容器日志、探针失败详情及更长时间窗口数据，无法确认故障持续时长或排除其他因素。",
+    "model_calls": 1
+  },
+  "error_code": null
+}

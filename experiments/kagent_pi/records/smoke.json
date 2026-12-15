@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-15",
+  "cluster": "Kind v1.35.0 linux/arm64",
+  "kagent": "1.0.1",
+  "substrate": "kagent-dev/substrate v1.0.0",
+  "gvisor": "v7 (release-20261102.0)",
+  "node": "24.19.0",
+  "pi_agent_core": "0.83.0",
+  "model": "hiroute-kubernetes-fixed-native",
+  "agent": "kagent/pi-checkout",
+  "image": "sha256:be11ec951af2fab996a7e824199b7445411daca8e44775515845d59f685bf04f",
+  "input": {
+    "deployment": "checkout",
+    "containerPort": 8080,
+    "probePort": 8081,
+    "readyReplicas": 0
+  },
+  "standalone": {
+    "model_calls": 2,
+    "read_checkout": 1,
+    "reported_both_ports": true
+  },
+  "managed": {
+    "ready": true,
+    "first": {
+      "model_calls": 2,
+      "read_checkout": 1,
+      "reported_both_ports": true
+    },
+    "identical_replay": {
+      "same_task": true,
+      "same_context": true,
+      "same_response": true
+    },
+    "follow_up": {
+      "same_context": true,
+      "new_task": true,
+      "model_calls": 2,
+      "read_checkout": 1,
+      "reported_both_ports": true
+    },
+    "cli": {
+      "model_calls": 2,
+      "read_checkout": 1,
+      "reported_both_ports": true
+    },
+    "try_script": {
+      "model_calls": 2,
+      "read_checkout": 1,
+      "reported_both_ports": true
+    }
+  },
+  "limitations": [
+    "Read-only snapshot tool, no live Kubernetes access or MCP in the actor",
+    "Pi uses a fresh child process per turn",
+    "An identical response does not establish exactly-once execution"
+  ]
+}

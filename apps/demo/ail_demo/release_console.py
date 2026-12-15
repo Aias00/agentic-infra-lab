@@ -19,6 +19,7 @@ from starlette.staticfiles import StaticFiles
 from . import agent, gateway, i18n
 from .config import Settings
 from .model_usage import ModelProxy
+from .kagent_runtime import KagentRuntime, configured_relay
 from .release_tools import BROKEN_PORT, FIXTURE_URL, HEALTHY_PORT
 from .telemetry import Telemetry, new_span_id, now_ns, simplify
 from .web import favicon
@@ -117,10 +118,13 @@ class Run:
 
     def agent_tool(self, event):
         data = event.get("data") or {}
+        event_ns = event["at_ms"] * 1_000_000 if type(event.get("at_ms")) is int else None
         if event["type"] == "tool/call":
             tool = agent.tool_step(event)["tool"]
             self.steps.append(tool)
             span = self.begin_span("agent_tool", tool)
+            if event_ns is not None:
+                span["start_ns"] = event_ns
             if data.get("callId"):
                 self.pending_tools[data["callId"]] = span
             else:
@@ -130,7 +134,8 @@ class Run:
         span = self.pending_tools.pop(message.get("toolCallId"), None)
         if span is None:
             return
-        span.update(end_ns=now_ns(), state="failed" if message.get("isError") else "done")
+        span.update(end_ns=max(span["start_ns"], event_ns if event_ns is not None else now_ns()),
+                    state="failed" if message.get("isError") else "done")
         if span["state"] == "done" and span["operation"] in ("deployment", "pods", "events", "endpoints"):
             for block in message.get("content", []):
                 if block.get("type") != "text":
@@ -177,6 +182,7 @@ class Console:
     def __init__(self, settings: Settings | None = None, model_proxy: ModelProxy | None = None):
         self.settings = settings if settings is not None else Settings()
         self.model_proxy = model_proxy
+        self.kagent_relay = configured_relay(self.settings)
         self.telemetry = Telemetry(self.settings)
         self.current = None
         self.task = None
@@ -209,12 +215,16 @@ class Console:
     async def diagnose(self, run, question):
         from .sandboxes import job_sandbox
 
-        runtime = agent.new_runtime(self.settings, "release-" + run.trace, run.header,
-                                system_prompt=PROMPT, mcp_path=MCP_PATH, warm_up=False, model_proxy=self.model_proxy)
+        runtime = (KagentRuntime(self.settings, self.kagent_relay, run.header, PROMPT) if self.kagent_relay else
+                   agent.new_runtime(self.settings, "release-" + run.trace, run.header,
+                                     system_prompt=PROMPT, mcp_path=MCP_PATH, warm_up=False, model_proxy=self.model_proxy))
         loop = asyncio.get_running_loop()
 
         def observe(event):
-            loop.call_soon_threadsafe(run.agent_tool, event)
+            if self.kagent_relay:
+                run.agent_tool(event)
+            else:
+                loop.call_soon_threadsafe(run.agent_tool, event)
 
         try:
             with run.stage("diagnose"):
@@ -399,13 +409,13 @@ class Console:
         return FileResponse(STATIC.with_name(name), headers={"cache-control": "no-cache"})
 
     def public(self):
-        return {**self.current.public(), "harness": self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
+        return {**self.current.public(), "harness": "kagent-pi" if self.kagent_relay else self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
                 "model_gateway": self.settings.model_gateway, "busy": self.task is not None and not self.task.done()}
 
     async def state(self, request):
         run = self.current
         if run is None:
-            return JSONResponse({"state": "idle", "harness": self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
+            return JSONResponse({"state": "idle", "harness": "kagent-pi" if self.kagent_relay else self.settings.harness, "sandbox_backend": self.settings.sandbox_backend,
                                  "model_gateway": self.settings.model_gateway})
         now = time.monotonic()
         if (self.settings.jaeger_url and now >= run.next_trace_read and

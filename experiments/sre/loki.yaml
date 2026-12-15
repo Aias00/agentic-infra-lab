@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: sre-loki, namespace: ail-sre}
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      log_level: warn
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /data
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        filesystem:
+          chunks_directory: /data/chunks
+          rules_directory: /data/rules
+    schema_config:
+      configs:
+        - from: 2024-01-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: sre_
+            period: 24h
+    compactor:
+      working_directory: /data/compactor
+      retention_enabled: true
+      delete_request_store: filesystem
+    limits_config:
+      retention_period: 24h
+    analytics:
+      reporting_enabled: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki, namespace: ail-sre}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: sre-loki}}
+  template:
+    metadata: {labels: {app: sre-loki}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: hiroute-k8s-worker}
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: loki
+          image: docker.io/grafana/loki:3.7.11
+          imagePullPolicy: IfNotPresent
+          args: ["-config.file=/etc/sre/loki.yaml"]
+          ports: [{name: http, containerPort: 3100}]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /etc/sre, readOnly: true}
+      volumes:
+        - {name: data, emptyDir: {sizeLimit: 512Mi}}
+        - {name: config, configMap: {name: sre-loki}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki, namespace: ail-sre}
+spec:
+  selector: {app: sre-loki}
+  ports: [{name: http, port: 3100, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: sre-loki, namespace: ail-sre}
+spec:
+  podSelector: {matchLabels: {app: sre-loki}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: sre-orders}}
+        - podSelector: {matchLabels: {app: sre-evidence}}
+      ports: [{port: 3100}]

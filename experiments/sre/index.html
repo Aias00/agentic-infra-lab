@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="page.title">AI SRE · Agentic Infra Lab</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/demos/assets/lab.css">
+<link rel="stylesheet" href="sre.css">
+<script type="module" src="sre.js"></script>
+</head>
+<body>
+<header class="mast"><div class="wrap">
+<a class="wordmark" href="/">Agentic Infra Lab</a>
+<a class="back-link" href="/" data-i18n="nav.library">All demos</a>
+<button class="locale-switch" type="button" id="lang" aria-label="Language"><span lang="en" data-lang="en">EN</span> / <span lang="zh" data-lang="zh">中文</span></button>
+<button class="theme-toggle" type="button" id="theme-toggle" aria-pressed="false" aria-label="Dark mode" data-i18n-aria="theme.dark"></button>
+</div></header>
+<main class="wrap sre-main">
+<section class="sre-intro">
+<div><p class="eyebrow" data-i18n="intro.eyebrow">KAGENT + PI · THREE AGENTS</p><h1 data-i18n="intro.title">One incident. Three perspectives.</h1><p class="lead" data-i18n="intro.description">Kubernetes, metrics and logs agents investigate the same service incident in parallel. The Kubernetes agent then reviews their evidence and brings the findings together.</p></div>
+<div class="mode-badge"><span class="mode-dot" aria-hidden="true"></span><span data-i18n="intro.mode">Live lab · read-only</span></div>
+</section>
+<section class="incident-panel" aria-labelledby="incident-title">
+<div class="incident-context"><p class="eyebrow" data-i18n="incident.label">INCIDENT BRIEF</p><h2 id="incident-title" data-i18n="incident.title">Some order requests return HTTP 503</h2><p data-i18n="incident.description">Investigate the orders service and its inventory dependency. Compare live cluster state, Prometheus counters and Loki logs before proposing the next action.</p><div class="scope-chips"><span>orders</span><span>inventory</span><span data-i18n="incident.scope">isolated synthetic workload</span></div></div>
+<div class="run-controls"><button id="diagnose" class="primary" type="button" disabled><span data-i18n="action.run">Start investigation</span><span aria-hidden="true">↗</span></button><p class="cost-note" data-i18n="action.note">Calls the configured model. Usage may be billed. This demo does not apply repairs.</p></div>
+</section>
+<div class="run-bar" aria-live="polite"><div class="run-status"><span class="status-dot" id="run-dot" aria-hidden="true"></span><strong id="run-label"></strong><span id="connection" class="connection"></span></div><div class="run-totals"><span id="elapsed"></span><span id="calls"></span></div></div>
+<div id="error" class="error-banner" role="alert" hidden></div>
+<section aria-labelledby="agents-title"><div class="section-heading"><h2 id="agents-title" data-i18n="agents.title">Independent investigations</h2><span data-i18n="agents.subtitle">3 agents · parallel evidence collection</span></div><div id="agents" class="agent-grid"></div></section>
+<div class="review-connector" aria-hidden="true"><span></span><b>↓</b><span></span></div>
+<section id="review-panel" class="review-panel" aria-labelledby="review-title">
+<div class="review-header"><div><p class="eyebrow" data-i18n="review.label">EVIDENCE REVIEW</p><h2 id="review-title" data-i18n="review.title">Kubernetes agent brings the findings together</h2></div><span class="status-chip" id="review-status"></span></div>
+<p id="review-empty" class="muted" data-i18n="review.empty">The review starts after the three investigations return. Their reports remain available above.</p><p id="review-summary" class="plain-report" hidden></p>
+<div class="review-footer"><div id="verification" class="verification"></div><span id="review-time" class="mono"></span></div>
+</section>
+<footer class="sre-footer"><span data-i18n="footer.architecture">kagent → Agent Substrate + gVisor → Pi → read-only tools</span><span data-i18n="footer.data">Evidence and timing come from the current run.</span></footer>
+</main>
+</body>
+</html>

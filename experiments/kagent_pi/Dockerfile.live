@@ -1,0 +1,4 @@
+# Reuse the verified kagent Go adapter and pinned Pi dependencies.
+ARG PI_BASE=ail-kagent-pi:local
+FROM ${PI_BASE}
+COPY --chmod=0644 live.mjs /opt/pi/turn.mjs
