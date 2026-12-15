@@ -1,0 +1,12 @@
+{"manager": "k8s", "stats": {"runc": {"cpu_ns": 133256000, "time": "2026-12-15T02:21:19Z", "memory_bytes": 8589312}, "gvisor": {"cpu_ns": 260939000, "time": "2026-12-15T02:21:17Z", "memory_bytes": 26238976}}}
+{"manager": "k8s", "stats": {"gvisor": {"cpu_ns": 260939000, "time": "2026-12-15T02:21:17Z", "memory_bytes": 26238976}, "runc": {"cpu_ns": 137089000, "time": "2026-12-15T02:21:30Z", "memory_bytes": 8601600}}}
+{"manager": "k8s", "stats": {"runc": {"cpu_ns": 137089000, "time": "2026-12-15T02:21:30Z", "memory_bytes": 8601600}, "gvisor": {"cpu_ns": 319586000, "time": "2026-12-15T02:21:33Z", "memory_bytes": 26480640}}}
+{"manager": "k8s", "stats": {"gvisor": {"cpu_ns": 373948000, "time": "2026-12-15T02:21:46Z", "memory_bytes": 26640384}, "runc": {"cpu_ns": 144382000, "time": "2026-12-15T02:21:47Z", "memory_bytes": 8622080}}}
+{"manager": "k8s", "stats": {"gvisor": {"cpu_ns": 373948000, "time": "2026-12-15T02:21:46Z", "memory_bytes": 26640384}, "runc": {"cpu_ns": 149724000, "time": "2026-12-15T02:21:59Z", "memory_bytes": 8630272}}}
+{"manager": "k8s", "stats": {"gvisor": {"cpu_ns": 453666000, "time": "2026-12-15T02:22:03Z", "memory_bytes": 26886144}, "runc": {"cpu_ns": 149724000, "time": "2026-12-15T02:21:59Z", "memory_bytes": 8630272}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 154978000, "time": "2026-12-15T02:23:13Z", "memory_bytes": 6475776}, "gvisor": {"cpu_ns": 266580000, "time": "2026-12-15T02:23:00Z", "memory_bytes": 25350144}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 154978000, "time": "2026-12-15T02:23:13Z", "memory_bytes": 6475776}, "gvisor": {"cpu_ns": 273182000, "time": "2026-12-15T02:23:18Z", "memory_bytes": 25448448}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 156194000, "time": "2026-12-15T02:23:26Z", "memory_bytes": 6541312}, "gvisor": {"cpu_ns": 273182000, "time": "2026-12-15T02:23:18Z", "memory_bytes": 25448448}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 157142000, "time": "2026-12-15T02:23:38Z", "memory_bytes": 6594560}, "gvisor": {"cpu_ns": 280112000, "time": "2026-12-15T02:23:34Z", "memory_bytes": 25509888}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 158350000, "time": "2026-12-15T02:23:51Z", "memory_bytes": 6672384}, "gvisor": {"cpu_ns": 286061000, "time": "2026-12-15T02:23:49Z", "memory_bytes": 25608192}}}
+{"manager": "open", "stats": {"runc": {"cpu_ns": 158350000, "time": "2026-12-15T02:23:51Z", "memory_bytes": 6672384}, "gvisor": {"cpu_ns": 290205000, "time": "2026-12-15T02:24:00Z", "memory_bytes": 25640960}}}

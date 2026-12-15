@@ -79,6 +79,7 @@ plugins:
             Plan: 计划
             Configuration reference: 配置索引
             Experiments: 实验
+            runc and gVisor: runc 与 gVisor
   # Click an image to enlarge it; drag to pan, click or pinch to zoom. The script and the
   # stylesheet come with the plugin and are served by the site itself.
   - glightbox:
@@ -126,6 +127,7 @@ nav:
       - Logos and trademarks: docs/assets/logos/README.md
   - Future plans:
       - Plan: docs/roadmap.md
+      - runc and gVisor: docs/gvisor-vs-runc.md
       - Configuration reference:
           - Agent Substrate: components/agent-substrate/README.md
           - HAMi: components/hami/README.md
