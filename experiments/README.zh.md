@@ -4,6 +4,41 @@ title: 实验设计
 
 # 实验设计
 
+## Pi 照片任务：等图片写入后再调用 finish
+
+2026-12-16，在 Pi 适配器中等待慢速图片编辑完成后，每个任务上报的文本 Token 中位数下降了 **62.2%**。成图时间没有稳定缩短。实验只在临时客户端中运行，线上演示保持原有行为。
+
+两组每次都在 AMD64 GKE 验证集群里新建 OpenSandbox + gVisor 沙箱，使用同一张合成合照、月球主题、Pi 0.83.0、HiRoute 和真实文本模型。临时 MCP 服务通过 Agentgateway 提供照片工具，通过 OpenSandbox SDK 操作沙箱。[实验客户端](finish/client.py)使用固定变换并带有明确标记的占位图片后端，按此前一次 Magpie 编辑实测值加入 38,318 毫秒延迟。共 4 对，逐轮交换先后顺序。8 个任务均由 Agent 一次完成，图片编辑各执行一次，最终图片解码后的 RGB 摘要相同。
+
+| 每个任务的中位数 | 轮询组 | 等待组 | 配对差值中位数（等待 − 轮询） |
+| --- | ---: | ---: | ---: |
+| `finish` 调用次数 | 5 | 1 | −4 |
+| 文本模型调用次数 | 8 | 4 | −4 |
+| 总 Token，含缓存输入 | 9,915 | 3,751.5 | −6,167 |
+| 未缓存输入 Token | 2,068 | 953 | −1,110 |
+| 输出 Token | 581 | 239.5 | −343 |
+| 开始任务至可见成图（毫秒） | 46,583.5 | 46,804 | +219.5 |
+
+**轮询组**的 [finish.py](../apps/demo/sandbox/finish.py) 每次最多等 7 秒，图片未就绪就让 Agent 再试。**等待组**在 Agent 请求 `finish` 时先校验任务和沙箱身份，再等待本任务已有的图片编辑协程写完文件，最后通过 MCP 发出调用，避免长时间占用网关请求。图片工具仍立即返回，由 Agent 决定调用 `finish`，沙箱负责生成带标记的成图。应用检测最终文件的机制和存储方式均未改动。
+
+慢速组每一对的等待方案都减少了模型调用，4 对中有 2 对更早出图。图片编辑与原有轮询在时间上重叠，因此主要收益是节省 Token。另做 2 对不加延迟的对照，两组都是 1 次 `finish`、4 次文本模型调用。Token 总数包含缓存命中，不能直接换算成费用降幅。表格最后一列先逐对相减再取中位数。样本量不足以评估长尾延迟或真实图片服务的成功率。
+
+[慢速记录](finish/records/slow.jsonl) · [快速记录](finish/records/fast.jsonl) · [统计代码](finish/summarize.py)
+
+在仓库根目录离线复算。测试使用 demo 的测试依赖。
+
+```sh
+python3 -m experiments.finish.summarize experiments/finish/records/slow.jsonl
+python3 -m experiments.finish.summarize experiments/finish/records/fast.jsonl
+PYTHONPATH=apps/demo python3 -m unittest discover -s experiments/finish
+```
+
+在已部署的验证集群中复测时，将 `LAB_CONTEXT` 设为预期的当前 kubectl 上下文。[执行脚本](finish/run.py)复用已部署的 Pi 演示镜像、沙箱客户端配置、`demo-app` 和 `ail-hiroute-direct` Secret 及内部推理网关。临时资源使用本轮独立密钥，退出时清理。实测会消耗模型额度，也可能触发节点扩容。快速对照使用 `--rounds 2 --delay-ms 0`。
+
+```sh
+python3 -m experiments.finish.run --live --context "$LAB_CONTEXT" --rounds 4 --delay-ms 38318
+```
+
 ## 本地验证和上游跟踪
 
 2026-12-14 至 15 日的实验使用合成输入。已运行的组件和切换步骤见 [Kind 部署说明](../docs/local.zh.md)。[离线验证](records/virtual-test-2026-12-15.txt)覆盖四套配置，225 项通过，14 项跳过。该检查覆盖清单和已发布的元数据，下文运行数据来自单独实测。

@@ -1,5 +1,40 @@
 # Experiment designs
 
+## Pi photo jobs: wait for the edit before calling finish
+
+On 2026-12-16, waiting in the Pi adapter cut median reported text tokens by **62.2%** for a slow image edit. The picture did not appear consistently sooner. This experiment runs only in a temporary client. The deployed demo keeps its current behavior.
+
+Both arms use a fresh OpenSandbox sandbox on gVisor, the same synthetic group photo, the Moon theme, Pi 0.83.0, HiRoute and a real text model on an AMD64 GKE lab. The temporary MCP server exposes the photo tools through Agentgateway and uses the OpenSandbox SDK. The [client](finish/client.py) replaces the image provider with a deterministic, visibly labelled stub. It holds the result for 38,318 ms, based on one observed Magpie edit. Four pairs alternate which arm goes first. All eight jobs finished on the first attempt with one image edit, agent completion and the same decoded RGB digest.
+
+| Per-job median | Poll | Wait | Median paired change (wait − poll) |
+| --- | ---: | ---: | ---: |
+| `finish` calls | 5 | 1 | −4 |
+| Text model calls | 8 | 4 | −4 |
+| Total tokens, including cached input | 9,915 | 3,751.5 | −6,167 |
+| Uncached input tokens | 2,068 | 953 | −1,110 |
+| Output tokens | 581 | 239.5 | −343 |
+| Time to visible picture (ms) | 46,583.5 | 46,804 | +219.5 |
+
+In **poll**, [finish.py](../apps/demo/sandbox/finish.py) waits up to seven seconds and asks the agent to try again if needed. In **wait**, the adapter checks the job and sandbox identities and awaits the existing edit task before sending the agent's `finish` call over MCP. This keeps the gateway request short. The image tool still returns immediately. The agent still decides to call `finish`, and the sandbox still produces the labelled file. The application's final-file watcher is unchanged. No storage changes are involved.
+
+Waiting used fewer text calls in every slow pair and displayed the result sooner in two of four. The edit and the original polling overlap, so removing calls mostly saves tokens. In two more pairs with no injected delay, both arms needed one `finish` and four text calls. Token totals include cache hits and cannot establish a billing reduction. The last column takes the median of the within-pair differences. These small samples do not establish tail latency or a success rate for the live image provider.
+
+[Slow trials](finish/records/slow.jsonl) · [Fast trials](finish/records/fast.jsonl) · [Summary code](finish/summarize.py)
+
+From the repository root, recompute the results offline. The tests use the demo's test dependencies.
+
+```sh
+python3 -m experiments.finish.summarize experiments/finish/records/slow.jsonl
+python3 -m experiments.finish.summarize experiments/finish/records/fast.jsonl
+PYTHONPATH=apps/demo python3 -m unittest discover -s experiments/finish
+```
+
+To repeat on an existing lab, set `LAB_CONTEXT` to the expected current kubectl context. The [runner](finish/run.py) uses the deployed Pi demo image, its sandbox client configuration, the `demo-app` and `ail-hiroute-direct` Secrets and the internal inference gateway. It creates temporary resources with per-run keys and removes them on exit. Live runs use model quota and may trigger node scaling. For the fast control use `--rounds 2 --delay-ms 0`.
+
+```sh
+python3 -m experiments.finish.run --live --context "$LAB_CONTEXT" --rounds 4 --delay-ms 38318
+```
+
 ## Local validation and upstream reports
 
 The 2026-12-14–15 experiments used synthetic inputs. The [Kind setup](../docs/local.md) describes the working stack. [Offline validation](records/virtual-test-2026-12-15.txt) checked all four profiles (225 passed, 14 skipped). It checks manifests and published metadata. The measurements below came from separate live experiments.
