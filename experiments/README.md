@@ -1,5 +1,40 @@
 # Experiment designs
 
+## Lost responses: sandbox allocation and command retries
+
+On 2026-12-16, replaying a create request after a disconnect allocated **two usable sandboxes in all four trials**. Replaying an append after its output stream broke also produced two writes in all four trials, even though the caller saw exit code 0. These are client policy experiments on GKE Linux/AMD64 with OpenSandbox Server and Python SDK 1.3.1, BatchSandbox and gVisor. They leave the deployed application unchanged.
+
+**[Creating a sandbox](retry/create.py).** A separate observer waited until the new sandbox appeared in a metadata lookup. The client then closed the HTTP connection before any response was readable. In each pair the replay arm sent the same body and `X-Request-ID` again. The lookup arm queried a fresh, random operation label scoped to this run, without relying on the observer's ID. It waited for exactly one match, checked that it was running and verified execd with `/ping`. Zero matches at the deadline or multiple matches stop recovery. There is no automatic resubmission in that case.
+
+| Across four trials per arm | Replay | Lookup |
+| --- | ---: | ---: |
+| Create requests | 8 | 4 |
+| Distinct sandboxes answering /ping | 8 | 4 |
+| Original sandbox selected | 0/4 | 4/4 |
+| Median time from disconnect to selected sandbox answering /ping | 4.240 s | 3.178 s |
+
+These trials start after a successful control allocation. The extra allocation and cleanup checks are outside the recovery timer. A label helps a single caller recover a lost response. It provides no atomic exclusion between concurrent creators. A server-side idempotency guarantee would also need to handle concurrent submissions and conflicting request bodies.
+
+**[Executing a command](retry/commands.py).** On one shared control sandbox, each command appended one byte to a fresh file, printed a unique marker, then slept briefly. A client-side hook either failed once before entering the HTTP transport or ended the stream after the marker and before the exit event. The SDK file API independently counted bytes. The [demo wrapper](../apps/demo/ail_demo/sandboxes.py) retries exceptions. The conservative arm retries only when the injected fault proves that nothing was sent.
+
+| Four logical commands per case and arm | Demo writes | Conservative writes | Conservative outcomes |
+| --- | ---: | ---: | --- |
+| No fault | 4 | 4 | 4 exit 0 |
+| First attempt stopped before transport | 4 | 4 | 4 exit 0 |
+| Stream cut after stdout | 8 | 4 | 4 unknown exit codes |
+
+The demo returned exit 0 in all four truncated cases because the retry succeeded. The conservative arm observed the side effect but could not confirm command completion. Its early return is not a faster successful execution. The hook uses private SDK and HTTPX internals for fault injection. A generic timeout alone cannot prove a request was never sent.
+
+[Raw trials](retry/records/gke.jsonl) · [Runner](retry/run.py) · [Offline summary](retry/summarize.py)
+
+Order alternated within each scenario. The control sandbox was removed before the create pairs. All experiment sandboxes had a 900-second lifetime and were explicitly removed. Run the offline checks from the repository root with the demo's test dependencies. The last command creates temporary resources on the explicitly selected lab and can trigger node provisioning. It needs the existing demo image, the OpenSandbox service and its Secret, plus permission to create the disposable client and check cleanup. No model calls are made.
+
+```sh
+python3 -m experiments.retry.summarize
+PYTHONPATH=apps/demo python3 -m unittest discover -s experiments/retry
+python3 -m experiments.retry.run --live --context "$LAB_CONTEXT" --rounds 4
+```
+
 ## Pi photo jobs: wait for the edit before calling finish
 
 On 2026-12-16, waiting in the Pi adapter cut median reported text tokens by **62.2%** for a slow image edit. The picture did not appear consistently sooner. This experiment runs only in a temporary client. The deployed demo keeps its current behavior.
