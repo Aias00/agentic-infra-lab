@@ -1,5 +1,35 @@
 # Experiment designs
 
+## Kubernetes Agent Sandbox output and one-shot jobs
+
+On 2026-12-16, two disposable gVisor Pods on GKE reproduced [silent stdout loss in sandboxd Start](https://github.com/kubernetes-sigs/agent-sandbox/issues/2347). In a separate experiment, deleting a completed Pod [ran the one-shot task again](https://github.com/kubernetes-sigs/agent-sandbox/issues/2522). Both sandboxd and the controller were v1.0.12. The shared controller and demo stayed on that version.
+
+| RPC and reader behavior | Correct length and SHA-256 | Exit code 0 | Bytes received per run |
+| --- | ---: | ---: | ---: |
+| Start, pause 1 s | 6/6 | 6/6 | 2,097,152 |
+| Start, pause 7 s | 0/6 | 6/6 | 2,035,712 |
+| Demo Execute, unary control | 6/6 | 6/6 | 2,097,152 |
+
+The [stream client](agent_sandbox/stream.py) read over loopback TCP with gRPC bandwidth probing disabled and a 5 ms delay per stdout event. A child wrote 2 MiB of zeros, created a completion marker and exited. On seeing the marker the client paused once. Three pairs per Pod alternated the order of the two pauses. Every long pause lost 60 KiB. This fits the [five-second drain timeout](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.12/packages/sandboxd/pkg/server/process.go#L832-L847) closing the pipe while gRPC was still sending. The [demo adapter](../apps/demo/ail_demo/k8s_sandbox.py) uses unary Execute. Its [control](agent_sandbox/execute.py) requested the same payload with no streaming pause. These checks cover generated output on this setup. [Output records](agent_sandbox/records/output.jsonl)
+
+| After the Claim reported Finished=True/PodSucceeded | Claims with a second successful execution | Successful executions in total |
+| --- | ---: | ---: |
+| Leave everything in place | 0/3 | 3 |
+| Delete only the Pod | 3/3 | 6 |
+| Delete the Sandbox | 0/3 | 3 |
+
+Each [one-shot trial](agent_sandbox/oneshot.py) kept the Claim alive and used a zero-replica pool, restartPolicy Never, a 1,800 s completion TTL and shutdownPolicy Retain. We verified the owner chain and one log marker matching the UID of each succeeded Pod. After Pod removal the same Sandbox created a fresh Pod. The Claim temporarily lost its Finished condition and later reported a new completion time. Never governs container restart within a Pod. The [controller can still create a missing Pod](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.12/controllers/sandbox_controller.go#L1947-L1964). Use a stable application operation ID to deduplicate side effects.
+
+We saw no replacement after Sandbox removal during the roughly one-minute observation windows. The upstream report ties that case to [a later change](https://github.com/kubernetes-sigs/agent-sandbox/pull/2390) in v1.0.13. We did not test later releases, wait for TTL expiry or simulate a node drain. The photo demo uses a long-running sandboxd process with OnFailure. These tests made no model calls and cannot establish whether photo edits would be duplicated. [Claim records](agent_sandbox/records/oneshot.jsonl)
+
+Run from the repository root. Each live command needs the active lab context, the existing ail gVisor template in ail-agent-sandbox and permission to manage disposable test resources. It may provision a node. Run the output command twice for two independent Pods.
+
+```sh
+python3 -m unittest discover -s experiments/agent_sandbox
+python3 -m experiments.agent_sandbox.output --live --context "$LAB_CONTEXT"
+python3 -m experiments.agent_sandbox.oneshot --live --context "$LAB_CONTEXT" --rounds 3
+```
+
 ## Lost responses: sandbox allocation and command retries
 
 On 2026-12-16, replaying a create request after a disconnect allocated **two usable sandboxes in all four trials**. Replaying an append after its output stream broke also produced two writes in all four trials, even though the caller saw exit code 0. These are client policy experiments on GKE Linux/AMD64 with OpenSandbox Server and Python SDK 1.3.1, BatchSandbox and gVisor. They leave the deployed application unchanged.

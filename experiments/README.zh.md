@@ -4,6 +4,36 @@ title: 实验设计
 
 # 实验设计
 
+## Kubernetes Agent Sandbox 输出完整性与一次性任务
+
+2026-12-16 在 GKE 的两个临时 gVisor Pod 中复现了 [sandboxd Start 静默丢失输出](https://github.com/kubernetes-sigs/agent-sandbox/issues/2347)。另一组实验复现了[删除已完成的 Pod 后任务再次执行](https://github.com/kubernetes-sigs/agent-sandbox/issues/2522)。sandboxd 和控制器均为 v1.0.12，未升级共享控制器或演示环境。
+
+| 调用方式与读取行为 | 长度和 SHA-256 均正确 | 退出码为 0 | 每次收到的字节数 |
+| --- | ---: | ---: | ---: |
+| Start，暂停 1 秒 | 6/6 | 6/6 | 2,097,152 |
+| Start，暂停 7 秒 | 0/6 | 6/6 | 2,035,712 |
+| 演示使用的 Execute，单次响应对照 | 6/6 | 6/6 | 2,097,152 |
+
+[流式客户端](agent_sandbox/stream.py)通过本机 TCP 连接，关闭 gRPC 带宽探测，每读一个标准输出事件等待 5 毫秒。子进程写完 2 MiB 零字节后创建完成标记并退出。客户端看到标记后暂停一次。每个 Pod 跑三对，交替调整长短暂停的先后顺序。长暂停每次都丢失 60 KiB，与 [5 秒排空超时](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.12/packages/sandboxd/pkg/server/process.go#L832-L847)在 gRPC 仍在发送时关闭管道的行为一致。[演示适配器](../apps/demo/ail_demo/k8s_sandbox.py)使用一次性返回结果的 Execute。[对照组](agent_sandbox/execute.py)请求同样的数据量，没有流式暂停。结果仅覆盖这套环境中的合成输出。[输出记录](agent_sandbox/records/output.jsonl)
+
+| Claim 报告 Finished=True/PodSucceeded 后的操作 | 再次成功执行的 Claim | 成功执行总次数 |
+| --- | ---: | ---: |
+| 保持原状 | 0/3 | 3 |
+| 只删除 Pod | 3/3 | 6 |
+| 删除 Sandbox | 0/3 | 3 |
+
+[一次性任务](agent_sandbox/oneshot.py)保留 Claim，预热池为零副本，设置 restartPolicy 为 Never、完成后 TTL 为 1,800 秒、shutdownPolicy 为 Retain。每次都核对资源归属链，并检查成功 Pod 日志中的唯一执行标记是否匹配该 Pod 的 UID。删除 Pod 后，同一个 Sandbox 创建了新 Pod。Claim 的 Finished 条件曾消失，随后以新的完成时间恢复。Never 约束同一 Pod 内的容器重启，[控制器仍能创建缺失的 Pod](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.12/controllers/sandbox_controller.go#L1947-L1964)。有副作用的任务应按稳定的业务操作 ID 去重。
+
+删除 Sandbox 后，在每轮约一分钟的观察期内都未发现重建。上游报告将这条路径关联到 v1.0.13 的[后续改动](https://github.com/kubernetes-sigs/agent-sandbox/pull/2390)。本次没有测试更新版本、等待 TTL 到期或模拟节点排空。照片演示运行常驻 sandboxd，使用 OnFailure。本次没有调用模型，实验不能证明照片编辑会重复执行。[Claim 记录](agent_sandbox/records/oneshot.jsonl)
+
+在仓库根目录运行。实测命令依赖当前实验集群上下文、ail-agent-sandbox 命名空间里的 ail gVisor 模板和管理临时测试资源的权限，可能触发节点扩容。输出实验命令执行两次可得到两个独立 Pod 的数据。
+
+```sh
+python3 -m unittest discover -s experiments/agent_sandbox
+python3 -m experiments.agent_sandbox.output --live --context "$LAB_CONTEXT"
+python3 -m experiments.agent_sandbox.oneshot --live --context "$LAB_CONTEXT" --rounds 3
+```
+
 ## 响应丢失后的沙箱创建与命令重试
 
 2026-12-16，创建请求断线后直接重发，**4 次试验每次都分配了两个可用沙箱**。追加文件的命令在输出流中断后自动重发，4 次也都写了两次，调用方却都收到了退出码 0。实验运行在 GKE Linux/AMD64 上，使用 OpenSandbox Server 和 Python SDK 1.3.1、BatchSandbox 和 gVisor。只对比客户端策略，未改变线上应用行为。
