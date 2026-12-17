@@ -4,6 +4,40 @@ title: 实验设计
 
 # 实验设计
 
+## Python SDK 共享 Claim Watch
+
+在 GKE 的 Agent Sandbox v1.0.12 和 gVisor 环境中，**同时等待 100 个不同名称时，官方 SDK 占用 100 条客户端连接，共享 Watch 占用 1 条**。两组都将全部 100 个真实 Claim 解析到了预期的同名 Sandbox。等待结束后两组观测到的 Watch 连接都已释放。本轮数据支持连接池容量受限的判断，未见连接泄漏。
+
+实验使用上游 [Python 异步等待实现](https://github.com/kubernetes-sigs/agent-sandbox/blob/6176a8f8c0fde7de8af4ecfa6d4284e4cd96e031/clients/python/agentic-sandbox-client/k8s_agent_sandbox/async_k8s_helper.py#L179-L265)，并用相同 Kubernetes 客户端库实现共享原型。两组各自使用独立 ApiClient，经本机 kubectl 代理观察相同对象。官方 SDK 按名称过滤。共享原型每批先列举一次，从返回的列表版本开始按唯一批次标签监听，再按名称将结果分发给各等待任务。
+
+**分批创建实验，太平洋时间 2026-12-16。** 先为 100 个不同名称启动等待，官方 SDK 从 resourceVersion 0 开始，此时尚无 UID。随后每次最多创建 3 个 Claim，核对绑定并清理后再创建下一批。实验验证了 100 个并发等待，未同时启动 100 个 Pod。独立组发起 100 次 Watch。共享组发起 1 次 LIST 和先后 3 次 Watch，单条流超时设为 240 秒。峰值 Watch 连接减少 99%，观察请求减少 96%。不计创建、清理和核验操作。两组流的超时设置不同，会影响累计请求数。共享减独立的配对耗时差中位数为 −0.62 毫秒，绝对差的 P95 为 4.26 毫秒，有一次共享组晚了 240.56 毫秒。中位差不足 1 毫秒，不能据此断言能加快就绪。
+
+**创建后等待。** 另做常规对照，等每批 POST 全部返回后再开始计时，官方 SDK 使用每个 Claim 的 UID 和资源版本。单个 Claim 时官方 SDK 用 1 次请求，共享原型用 2 次。四批三并发累计分别为 12 和 8 次请求，12 个结果全部匹配，两组等待时间中位数均为 4.933 秒。另取一批，主动断开客户端全部 4 条 Watch 连接并延迟重连 10 秒。独立查询显示断开前 0/3 就绪，恢复连接前 3/3 已就绪。两组重连后都找回了 3 个结果。实测没有强制服务端版本过期。[实测记录](agent_sandbox/records/sdk-watch.jsonl)每对耗时按官方 SDK、共享原型排列。分批创建组计时包含创建，第一组还包含 Watch 建连，因此该组仅比较配对差值。
+
+**连接池对照。** [本机回环实验](agent_sandbox/sdk_pool.py)使用合成 Watch 响应，等所有流建立后，通过同一个 SDK 客户端发出一条普通 Claim GET，约 500 毫秒后释放 Watch。kubernetes-asyncio 36.1.0 默认连接池上限为 100。100 条独立 Watch 占满连接池后，3 次 GET 都在释放之后才抵达服务端，耗时中位数 532.42 毫秒。99 条独立 Watch 时为 1.11 毫秒，100 条独立 Watch 且上限增至 101 时为 1.16 毫秒，100 个名称共享一条 Watch 时为 1.23 毫秒。三个对照组各 3 次都能在释放前到达。实验隔离了客户端排队的影响，人工设置的等待时长不能当作 GKE 响应时间。[回环记录](agent_sandbox/records/sdk-pool.jsonl)
+
+[共享原型](agent_sandbox/sdk_watch.py)只覆盖预先确定的一批带标签的 v1beta1 Claim 的成功路径。它按名称分发事件，核对 UID，断流后从上次资源版本续接，遇到 410 重新列举。它尚未覆盖 SDK 的所有失败处理和单个等待任务取消的语义。在整批完成前，共享流还会收到已就绪 Claim 的后续事件。连接数只统计客户端到本机代理这一段，未测上游 HTTP/2 连接数或 API Server CPU。本次未改演示配置、权限和 SDK 源码。
+
+从仓库根目录运行。[离线统计](agent_sandbox/summarize_sdk.py)仅依赖 Python。最后两条命令使用 GKE，可能触发扩容，需要实验集群上下文、现有 ail gVisor 模板、管理临时资源和列举及监听 Claim 的权限。每次创建独立零副本池，沿用前一项实验的较小资源请求，结束后清理自身资源。没有模型调用。
+
+```sh
+python3 -m experiments.agent_sandbox.summarize_sdk
+
+# Use an isolated Python 3.12 environment with the upstream client source.
+sdk=$(mktemp -d)
+git clone --filter=blob:none https://github.com/kubernetes-sigs/agent-sandbox.git "$sdk/repo"
+git -C "$sdk/repo" checkout --detach 6176a8f8c0fde7de8af4ecfa6d4284e4cd96e031
+python3.12 -m venv "$sdk/venv"
+. "$sdk/venv/bin/activate"
+python -m pip install kubernetes==37.0.3 kubernetes-asyncio==36.1.0 aiohttp==3.14.5 httpx==0.29.0 pydantic prometheus-client requests certifi
+export PYTHONPATH="$sdk/repo/clients/python/agentic-sandbox-client:$PWD"
+python -m unittest discover -s experiments/agent_sandbox
+python -m experiments.agent_sandbox.sdk_pool
+
+python -m experiments.agent_sandbox.sdk_watch --live --context "$LAB_CONTEXT"
+python -m experiments.agent_sandbox.sdk_watch --live --context "$LAB_CONTEXT" --rolling 100
+```
+
 ## 在 GKE 上等待 SandboxClaim 就绪
 
 2026-12-16（太平洋时间），对同一批 15 个 Claim，**Watch 发起 15 次等待请求，固定轮询发起 378 次**。主实验中 Watch 每次都最先看到就绪，固定轮询落后的中位数为 228 毫秒。首次[冷启动事件](agent_sandbox/records/claim-first-events.json)显示，从 Pod 触发扩容到调度成功约 111 秒。换等待策略很难缩短这部分时间。

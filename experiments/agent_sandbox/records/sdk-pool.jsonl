@@ -1,0 +1,12 @@
+{"round": 0, "method": "sdk", "n": 99, "limit": 100, "peak": 99, "arrived_before_release": true, "hold_ms": 501.32, "get_ms": 1.66, "arrival_ms": 1.09}
+{"round": 0, "method": "sdk", "n": 100, "limit": 100, "peak": 100, "arrived_before_release": false, "hold_ms": 502.12, "get_ms": 536.1, "arrival_ms": 535.86}
+{"round": 0, "method": "shared", "n": 100, "limit": 100, "peak": 1, "arrived_before_release": true, "hold_ms": 502.1, "get_ms": 4.74, "arrival_ms": 4.51}
+{"round": 0, "method": "sdk", "n": 100, "limit": 101, "peak": 100, "arrived_before_release": true, "hold_ms": 502.1, "get_ms": 1.01, "arrival_ms": 0.84}
+{"round": 1, "method": "sdk", "n": 100, "limit": 101, "peak": 100, "arrived_before_release": true, "hold_ms": 500.28, "get_ms": 1.22, "arrival_ms": 0.99}
+{"round": 1, "method": "shared", "n": 100, "limit": 100, "peak": 1, "arrived_before_release": true, "hold_ms": 502.09, "get_ms": 0.98, "arrival_ms": 0.81}
+{"round": 1, "method": "sdk", "n": 100, "limit": 100, "peak": 100, "arrived_before_release": false, "hold_ms": 500.33, "get_ms": 531.15, "arrival_ms": 530.88}
+{"round": 1, "method": "sdk", "n": 99, "limit": 100, "peak": 99, "arrived_before_release": true, "hold_ms": 500.87, "get_ms": 1.11, "arrival_ms": 0.91}
+{"round": 2, "method": "sdk", "n": 99, "limit": 100, "peak": 99, "arrived_before_release": true, "hold_ms": 502.11, "get_ms": 1.06, "arrival_ms": 0.86}
+{"round": 2, "method": "sdk", "n": 100, "limit": 100, "peak": 100, "arrived_before_release": false, "hold_ms": 500.15, "get_ms": 532.42, "arrival_ms": 532.09}
+{"round": 2, "method": "shared", "n": 100, "limit": 100, "peak": 1, "arrived_before_release": true, "hold_ms": 500.45, "get_ms": 1.23, "arrival_ms": 1.05}
+{"round": 2, "method": "sdk", "n": 100, "limit": 101, "peak": 100, "arrived_before_release": true, "hold_ms": 501.43, "get_ms": 1.16, "arrival_ms": 0.99}

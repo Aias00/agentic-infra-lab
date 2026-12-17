@@ -1,5 +1,39 @@
 # Experiment designs
 
+## Sharing a Claim Watch in the Python SDK
+
+On GKE with Agent Sandbox v1.0.12 and gVisor, **100 pending SDK waits held 100 client connections. A shared Watch held one**. Both approaches resolved all 100 real Claims to the same expected Sandbox names. The client released all observed Watch connections in both arms. This is a capacity limit, with no evidence of a connection leak in this run.
+
+We ran the upstream [async Python waiter](https://github.com/kubernetes-sigs/agent-sandbox/blob/6176a8f8c0fde7de8af4ecfa6d4284e4cd96e031/clients/python/agentic-sandbox-client/k8s_agent_sandbox/async_k8s_helper.py#L179-L265) against a prototype using the same Kubernetes client library. Each arm had its own ApiClient. Both observed the same objects over a local kubectl proxy. The SDK filters by name. The prototype lists once per batch, watches from that list version using a unique batch label and delivers results to the matching waiters.
+
+**Rolling experiment, 2026-12-16 Pacific time.** We registered the 100 distinct names before creation. SDK waits started at resourceVersion 0 without an initial UID. We then created at most three Claims at once, verifying bindings and deleting each group before the next. This measured concurrent waits, not simultaneous startup of 100 Pods. The independent arm made 100 Watch requests. The shared arm made one LIST and three successive Watch requests with a 240 s stream timeout. The peak number of open Watch connections fell 99% and observation requests fell 96%. These counts exclude creation, cleanup and verification. Different Watch lifetimes affect request totals. The median paired time difference (shared minus SDK) was −0.62 ms, the 95th percentile of absolute gaps was 4.26 ms, and one shared result lagged by 240.56 ms. A sub-millisecond median difference does not establish a speedup.
+
+**After creation.** In separate batches we waited after all POST responses, with the SDK using each Claim's UID and resource version. For one Claim the SDK used one request and the shared prototype used two. Across four batches of three the totals were 12 and 8, respectively. All 12 matched. Median wait was 4.933 s in each arm. In one further batch we aborted all four client Watch transports and delayed reconnects for 10 s. Independent snapshots saw 0/3 ready before the cut and 3/3 ready before reconnecting. Both arms recovered 3/3. We did not force a server-side version expiry. [Live records](agent_sandbox/records/sdk-watch.jsonl) store each pair in SDK, shared order. Rolling timers include creation and the first group includes Watch setup. Only paired differences are compared there.
+
+**Connection pool control.** In a [loopback test](agent_sandbox/sdk_pool.py) with synthetic Watch responses we issued one ordinary Claim GET via the same SDK client after all streams opened. We released the responses after about 500 ms. With 100 independent Watches and the default 100 slots of kubernetes-asyncio 36.1.0, the server received the GET only after release in 3/3 trials. Median GET time was 532.42 ms. With 99 Watches it was 1.11 ms. With 100 Watches and 101 slots it was 1.16 ms. Sharing one stream across 100 names took 1.23 ms. Each control reached the server before release in all three trials. This isolates queueing in the client. The artificial delay does not measure GKE response time. [Loopback records](agent_sandbox/records/sdk-pool.jsonl)
+
+The [batch prototype](agent_sandbox/sdk_watch.py) handles a fixed set of successful, labeled v1beta1 Claims. It routes events by name, checks UID, resumes from the last resource version and relists on 410. It lacks the SDK's complete failure handling and per-waiter cancellation semantics. The shared stream also receives changes to already resolved Claims until the batch ends. Measurements cover the client-to-proxy connection. They do not count upstream HTTP/2 sockets or measure API server CPU. No demo settings, access rules or SDK code changed.
+
+Run from the repository root. The [summary](agent_sandbox/summarize_sdk.py) needs only Python. The last two commands use GKE and can provision nodes. They need the lab context, the existing ail gVisor template and authorization to manage temporary test resources and list/watch Claims. Each run creates a zero-replica test pool, uses the previous experiment's reduced requests and cleans up its own objects. No model calls are made.
+
+```sh
+python3 -m experiments.agent_sandbox.summarize_sdk
+
+# Use an isolated Python 3.12 environment with the upstream client source.
+sdk=$(mktemp -d)
+git clone --filter=blob:none https://github.com/kubernetes-sigs/agent-sandbox.git "$sdk/repo"
+git -C "$sdk/repo" checkout --detach 6176a8f8c0fde7de8af4ecfa6d4284e4cd96e031
+python3.12 -m venv "$sdk/venv"
+. "$sdk/venv/bin/activate"
+python -m pip install kubernetes==37.0.3 kubernetes-asyncio==36.1.0 aiohttp==3.14.5 httpx==0.29.0 pydantic prometheus-client requests certifi
+export PYTHONPATH="$sdk/repo/clients/python/agentic-sandbox-client:$PWD"
+python -m unittest discover -s experiments/agent_sandbox
+python -m experiments.agent_sandbox.sdk_pool
+
+python -m experiments.agent_sandbox.sdk_watch --live --context "$LAB_CONTEXT"
+python -m experiments.agent_sandbox.sdk_watch --live --context "$LAB_CONTEXT" --rolling 100
+```
+
 ## Watching SandboxClaims on GKE
 
 On 2026-12-16 (Pacific time), **Watch used 15 requests to observe 15 Claims, compared with 378 for fixed polling**. Watch saw readiness first in every primary trial. Fixed polling followed by a median of 228 ms. In the [cold start](agent_sandbox/records/claim-first-events.json), roughly 111 seconds elapsed between the Pod triggering scale-up and being scheduled. Changing the wait strategy does little to address this part of startup.
