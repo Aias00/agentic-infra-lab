@@ -1,5 +1,34 @@
 # Experiment designs
 
+## Watching SandboxClaims on GKE
+
+On 2026-12-16 (Pacific time), **Watch used 15 requests to observe 15 Claims, compared with 378 for fixed polling**. Watch saw readiness first in every primary trial. Fixed polling followed by a median of 228 ms. In the [cold start](agent_sandbox/records/claim-first-events.json), roughly 111 seconds elapsed between the Pod triggering scale-up and being scheduled. Changing the wait strategy does little to address this part of startup.
+
+| [Primary trials](agent_sandbox/records/claim-wait.jsonl) | Fixed 200 ms | Exponential backoff | Watch |
+| --- | ---: | ---: | ---: |
+| First Claim, node scaled from zero, wait requests | 247 | 61 | 1 |
+| Five subsequent single Claims, wait requests | 39 | 24 | 5 |
+| Three batches of three Claims, wait requests | 92 | 52 | 9 |
+| Total wait requests | 378 | 137 | 15 |
+| Total decoded response bytes, excluding stream line separators | 646,893 | 235,606 | 145,808 |
+| Median delay behind the first observer, all Claims | 228 ms | 1,010 ms | 0 ms |
+| Median delay behind the first observer, concurrent Claims | 228 ms | 1,555 ms | 0 ms |
+
+The [runner](agent_sandbox/claim_wait.py) started all three observers together on each successful POST, rotating their launch order. All used the same local HTTPX connection pool through a loopback kubectl proxy to GKE, with a 360 s deadline. Each required the original UID, Ready=True and a Pod IP. Fixed polling waited 200 ms after each unsuccessful GET. Backoff doubled that interval up to 2 s. Watch selected the Claim by name starting at the POST resourceVersion. It consumed 88 events over 15 streams with no reconnects. Counts exclude shared creation, cleanup and verification. Each Watch held a connection until ready. Request count alone does not measure API server CPU. Times include the remote network path and use a common monotonic client clock. The paired delay is relative to the earliest observation, not the exact transition time.
+
+Single Claims used the lab's zero-replica pool with Agent Sandbox v1.0.12 and gVisor. Watch observed the first Claim at 133.660 s after POST returned. Subsequent single Claims took a median 2.643 s with Watch. Concurrent batches used a separate zero-replica pool with the same sandboxd and a smaller CPU request (250m versus 1 CPU), 512 MiB memory and 128 MiB ephemeral storage requested, without proxy environment variables. Compare strategies within each workload. The lab adapter currently opens a new client per API call and runs inside the cluster, so its production request counts and latency may differ.
+
+The observers reported different resource versions. A separate [confirmation run](agent_sandbox/records/claim-confirm.jsonl) checked two singles and one batch of three. For all five Claims the three reads agreed on the full status, Ready transition time, Sandbox binding and Pod addresses. Version equality alone would have rejected valid observations. Live runs did not exercise connection loss or expired versions. Offline tests cover stream resumption and HTTP or event code 410 recovery.
+
+Run the summary and tests from the repository root with Python 3.11+ and HTTPX. The last two commands create disposable resources and can trigger node provisioning. They require a kubectl context with Claim watch permission, the existing ail template and pool, and rights to manage test resources. The demo Role lacks watch. The experiment left permissions and application behavior unchanged, deleted its resources and made no model calls.
+
+```sh
+python3 -m experiments.agent_sandbox.summarize_wait
+python3 -m unittest discover -s experiments/agent_sandbox
+python3 -m experiments.agent_sandbox.claim_wait --live --context "$LAB_CONTEXT"
+python3 -m experiments.agent_sandbox.claim_wait --live --context "$LAB_CONTEXT" --singles 2 --batches 1
+```
+
 ## Kubernetes Agent Sandbox output and one-shot jobs
 
 On 2026-12-16, two disposable gVisor Pods on GKE reproduced [silent stdout loss in sandboxd Start](https://github.com/kubernetes-sigs/agent-sandbox/issues/2347). In a separate experiment, deleting a completed Pod [ran the one-shot task again](https://github.com/kubernetes-sigs/agent-sandbox/issues/2522). Both sandboxd and the controller were v1.0.12. The shared controller and demo stayed on that version.

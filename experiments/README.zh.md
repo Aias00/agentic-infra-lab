@@ -4,6 +4,35 @@ title: 实验设计
 
 # 实验设计
 
+## 在 GKE 上等待 SandboxClaim 就绪
+
+2026-12-16（太平洋时间），对同一批 15 个 Claim，**Watch 发起 15 次等待请求，固定轮询发起 378 次**。主实验中 Watch 每次都最先看到就绪，固定轮询落后的中位数为 228 毫秒。首次[冷启动事件](agent_sandbox/records/claim-first-events.json)显示，从 Pod 触发扩容到调度成功约 111 秒。换等待策略很难缩短这部分时间。
+
+| [主实验](agent_sandbox/records/claim-wait.jsonl) | 固定 200 毫秒 | 指数退避 | Watch |
+| --- | ---: | ---: | ---: |
+| 首个 Claim，gVisor 节点从零扩容，等待请求数 | 247 | 61 | 1 |
+| 后续单个创建 5 次，等待请求数 | 39 | 24 | 5 |
+| 3 批、每批并发创建 3 个，等待请求数 | 92 | 52 | 9 |
+| 等待请求总数 | 378 | 137 | 15 |
+| 解码后响应正文总字节数，不含事件流换行符 | 646,893 | 235,606 | 145,808 |
+| 所有 Claim 相对最早观察者的延迟中位数 | 228 毫秒 | 1,010 毫秒 | 0 毫秒 |
+| 并发组相对最早观察者的延迟中位数 | 228 毫秒 | 1,555 毫秒 | 0 毫秒 |
+
+[实验脚本](agent_sandbox/claim_wait.py)在每次 POST 成功返回后同时启动三种观察者，轮换启动顺序。三者通过本机 kubectl 代理连接 GKE，复用同一个 HTTPX 连接池，等待上限 360 秒。均要求原 UID、Ready=True 且已有 Pod IP。固定轮询每次未就绪的 GET 返回后等 200 毫秒。指数退避从同样的间隔开始逐次翻倍，最多 2 秒。Watch 按名称筛选，从创建响应的 resourceVersion 开始监听。15 条流共收到 88 个事件，没有重连。请求计数排除共用的创建、清理和核验操作。每条 Watch 持有连接直到就绪，不能用请求数直接推算 API Server 的 CPU 开销。计时包含本机到集群的网络耗时，使用同一个单调时钟，以每个 Claim 最先被发现就绪的时间为基准，无法得出精确的服务端状态切换时刻。
+
+单个创建使用实验环境原有的零副本预热池，运行 Agent Sandbox v1.0.12 和 gVisor。创建响应返回后，Watch 在 133.660 秒时观察到首个 Claim 就绪，后续单个创建的中位数为 2.643 秒。并发组使用独立零副本池和相同的 sandboxd，CPU 请求从 1 核降到 250m，申请 512 MiB 内存和 128 MiB 临时存储，移除了代理环境变量。应在各组内部比较等待策略。线上适配器在集群内运行，每次 API 调用会新建客户端，实际请求数和延迟可能不同。
+
+三种观察者读到的资源版本有差异。[独立复核](agent_sandbox/records/claim-confirm.jsonl)另外做了两次单个创建和一批三并发。5 个 Claim 的完整状态、Ready 切换时间、绑定的 Sandbox 和 Pod 地址在三种读法下均一致。强制要求版本号相等会误判。实测没有遇到断流或版本过期，离线测试覆盖了续接、HTTP 410 和事件流错误码 410 的恢复。
+
+在仓库根目录使用 Python 3.11 以上版本和 HTTPX 运行统计和测试。最后两条实测命令会创建临时资源，可能触发节点扩容，需要有 Claim watch 权限的 kubectl 上下文、现成的 ail 模板和预热池，以及管理测试资源的权限。演示应用的 Role 缺少 watch 权限。本次未改权限或应用行为，已清理测试资源，没有调用模型。
+
+```sh
+python3 -m experiments.agent_sandbox.summarize_wait
+python3 -m unittest discover -s experiments/agent_sandbox
+python3 -m experiments.agent_sandbox.claim_wait --live --context "$LAB_CONTEXT"
+python3 -m experiments.agent_sandbox.claim_wait --live --context "$LAB_CONTEXT" --singles 2 --batches 1
+```
+
 ## Kubernetes Agent Sandbox 输出完整性与一次性任务
 
 2026-12-16 在 GKE 的两个临时 gVisor Pod 中复现了 [sandboxd Start 静默丢失输出](https://github.com/kubernetes-sigs/agent-sandbox/issues/2347)。另一组实验复现了[删除已完成的 Pod 后任务再次执行](https://github.com/kubernetes-sigs/agent-sandbox/issues/2522)。sandboxd 和控制器均为 v1.0.12，未升级共享控制器或演示环境。

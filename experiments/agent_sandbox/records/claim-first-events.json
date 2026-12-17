@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "SandboxClaim",
+    "reason": "SandboxProvisioned",
+    "utc": "2026-12-17T03:49:57.953411Z"
+  },
+  {
+    "kind": "Pod",
+    "reason": "TriggeredScaleUp",
+    "utc": "2026-12-17T03:49:58Z"
+  },
+  {
+    "kind": "Pod",
+    "reason": "Scheduled",
+    "utc": "2026-12-17T03:51:49Z"
+  },
+  {
+    "kind": "Sandbox",
+    "reason": "SandboxReady",
+    "utc": "2026-12-17T03:52:11.474663Z"
+  }
+]
