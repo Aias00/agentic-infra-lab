@@ -13,7 +13,7 @@ metadata: {name: ail-claims, namespace: ail-agent-sandbox}
 rules:
 - apiGroups: [extensions.agents.x-k8s.io]
   resources: [sandboxclaims]
-  verbs: [create, get, list, delete]
+  verbs: [create, get, list, watch, delete]
 - apiGroups: [extensions.agents.x-k8s.io]
   resources: [sandboxwarmpools]
   resourceNames: [ail]

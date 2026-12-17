@@ -93,6 +93,8 @@ Keep the entry forward running. Switching rebuilds the clients and restarts the 
 
 The consoles use a dedicated service account for Claims in `ail-agent-sandbox`. The MCP server can only get a Claim by name and accepts predefined photo demo commands. Sandbox Pods have no service account token and can reach only the egress proxy on port 3128. The consoles display the active backend. See the [experiment report](../experiments/README.md).
 
+As of 2026-12-16, both consoles watch their new Claim by name from the resource version returned by Kubernetes. If the service account cannot watch Claims (HTTP 403), the adapter falls back to GET with delays from 200 ms to 2 s. The MCP service still needs only GET. A replaced Claim with the same name cannot take over a console's existing sandbox handle.
+
 ## Install the release demo
 
 After the base verification passes, run `hack/local/release-demo.sh deploy`. Refresh the catalog and open `/demos/release/`. The script creates the checkout fixture with the readiness fault on first install and preserves the existing Deployment on reinstall.

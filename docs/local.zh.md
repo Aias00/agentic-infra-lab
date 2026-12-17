@@ -97,6 +97,8 @@ hack/local/kind-hiroute.sh sandbox opensandbox
 
 在 `ail-agent-sandbox` 命名空间中，两个控制台使用专用服务账号申请和回收 Claim。MCP 端只可按名称读取 Claim，且只接受照片任务的预定命令。沙箱不挂载服务账号令牌，只能通过 3128 端口出站。控制台显示当前后端，实测数据见[实验报告](../experiments/README.zh.md)。
 
+2026-12-16 起，两个控制台都从 Kubernetes 创建响应的资源版本开始按名称监听 Claim。如果服务账号没有监听权限（HTTP 403），适配器会改用 GET 轮询，间隔从 200 毫秒逐步增加到 2 秒。MCP 服务仍只需要 GET 权限。即使同名 Claim 被重新创建，控制台也不会用原来的沙箱句柄操作新资源。
+
 ## 安装发布演示
 
 基础环境通过检查后，执行 `hack/local/release-demo.sh deploy`。刷新目录，打开 `/demos/release/`。脚本首次运行时创建带就绪故障的 checkout 工作负载，重复安装时保留已有 Deployment。

@@ -1,11 +1,11 @@
 """The Kubernetes adapter uses only owned Claims and sandboxd Pod addresses."""
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-
 from ail_demo import k8s_sandbox as k8s
 
 PHOTO = "ail-photo-" + "a" * 24
@@ -35,6 +35,7 @@ def test_create_uses_limited_lifecycle_and_deletes_its_uid(monkeypatch):
         return active
 
     monkeypatch.setattr(k8s, "_api", api)
+    monkeypatch.setattr(k8s, "_client", AsyncMock)
 
     async def run():
         box = k8s.K8sSandbox(SimpleNamespace(agent_timeout_seconds=900))
@@ -70,6 +71,7 @@ def test_create_failure_cleans_known_claim(monkeypatch):
             return claim(path.rsplit("/", 1)[-1])
 
     monkeypatch.setattr(k8s, "_api", api)
+    monkeypatch.setattr(k8s, "_client", AsyncMock)
 
     async def run():
         box = k8s.K8sSandbox(None)
@@ -174,3 +176,155 @@ def test_delete_keeps_identifier_when_api_fails(monkeypatch):
         assert box.id == PHOTO
 
     asyncio.run(run())
+
+
+def pending(version="10"):
+    obj = claim(ready=False)
+    obj["metadata"]["resourceVersion"] = version
+    return obj
+
+
+@pytest.fixture
+def api_server(monkeypatch, tmp_path):
+    """Exercise real HTTPX stream parsing against scripted Kubernetes responses."""
+    calls, replies, clients = [], [], []
+    token = tmp_path / "token"
+    token.write_text("first")
+    monkeypatch.setattr(k8s, "SERVICE_ACCOUNT", tmp_path)
+    monkeypatch.setattr(k8s.secrets, "token_hex", lambda _: "a" * 24)
+
+    def respond(request):
+        calls.append(request)
+        token.write_text("rotated")
+        result = replies.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def new_client():
+        client = httpx.AsyncClient(base_url="https://kubernetes.default.svc", transport=httpx.MockTransport(respond))
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(k8s, "_client", new_client)
+    return calls, replies, clients
+
+
+def event(obj, kind="MODIFIED"):
+    return httpx.Response(200, json={"type": kind, "object": obj})
+
+
+def test_watch_reuses_client_resumes_and_rotates_token(api_server, monkeypatch):
+    monkeypatch.setattr(k8s.asyncio, "sleep", AsyncMock())
+    calls, replies, clients = api_server
+    replies.extend([httpx.Response(201, json=pending()), event(pending("11")),
+                    httpx.ReadError("stream closed"), event(claim())])
+    box = k8s.K8sSandbox(None)
+    assert asyncio.run(box.create()) == PHOTO
+    assert len(clients) == 1 and clients[0].is_closed
+    assert [r.method for r in calls] == ["POST", "GET", "GET", "GET"]
+    assert calls[0].headers["Authorization"] == "Bearer first"
+    for req, rv in zip(calls[1:], ["10", "11", "11"]):
+        assert req.headers["Authorization"] == "Bearer rotated"
+        assert req.url.path == k8s.CLAIMS
+        assert req.url.params["watch"] == "true"
+        assert req.url.params["resourceVersion"] == rv
+        assert req.url.params["fieldSelector"] == "metadata.name=" + PHOTO
+
+
+@pytest.mark.parametrize("expired", [httpx.Response(410), event({"code": 410}, "ERROR")])
+def test_expired_watch_refreshes_snapshot(api_server, expired):
+    calls, replies, _ = api_server
+    replies.extend([httpx.Response(201, json=pending()), expired,
+                    httpx.Response(200, json=pending("20")), event(claim())])
+    assert asyncio.run(k8s.K8sSandbox(None).create()) == PHOTO
+    assert len(calls) == 4
+    assert calls[2].url.path == k8s.CLAIMS + "/" + PHOTO
+    assert calls[3].url.params["resourceVersion"] == "20"
+
+
+def test_no_watch_permission_uses_bounded_backoff(api_server, monkeypatch):
+    calls, replies, clients = api_server
+    sleep = AsyncMock()
+    monkeypatch.setattr(k8s.asyncio, "sleep", sleep)
+    replies.extend([httpx.Response(201, json=pending()), httpx.Response(403)])
+    replies.extend(httpx.Response(200, json=pending()) for _ in range(6))
+    replies.append(httpx.Response(200, json=claim()))
+    assert asyncio.run(k8s.K8sSandbox(None).create()) == PHOTO
+    assert [c.args[0] for c in sleep.await_args_list] == [.2, .4, .8, 1.6, 2, 2]
+    assert len(calls) == 9 and all(r.url.path.endswith(PHOTO) for r in calls[2:])
+    assert len(clients) == 1 and clients[0].is_closed
+
+
+def test_replaced_claim_is_never_used_or_deleted(api_server):
+    calls, replies, _ = api_server
+    other = claim()
+    other["metadata"]["uid"] = "different"
+    replies.extend([httpx.Response(201, json=pending()), event(other), httpx.Response(200, json=other)])
+    with pytest.raises(RuntimeError, match="replaced"):
+        asyncio.run(k8s.K8sSandbox(None).create())
+    assert all(r.method != "DELETE" for r in calls)
+
+
+def test_post_conflict_does_not_delete_existing_claim(api_server):
+    calls, replies, _ = api_server
+    replies.extend([httpx.Response(409), httpx.Response(200, json=claim())])
+    with pytest.raises(RuntimeError, match="409"):
+        asyncio.run(k8s.K8sSandbox(None).create())
+    assert [r.method for r in calls] == ["POST"]
+
+
+def test_watch_waits_for_ip_and_handles_multiple_events(api_server):
+    calls, replies, clients = api_server
+    no_ip = claim()
+    no_ip["status"]["sandbox"]["podIPs"] = []
+    no_ip["metadata"]["resourceVersion"] = "12"
+    events = [{"type": "BOOKMARK", "object": {"metadata": {"resourceVersion": "11"}}},
+              {"type": "MODIFIED", "object": no_ip}, {"type": "MODIFIED", "object": claim()}]
+    replies.extend([httpx.Response(201, json=pending()),
+                    httpx.Response(200, text="\n".join(map(json.dumps, events)) + "\n")])
+    assert asyncio.run(k8s.K8sSandbox(None).create()) == PHOTO
+    assert len(calls) == 2 and clients[0].is_closed
+
+
+def test_watch_timeout_closes_stream_and_cleans_only_original_uid(api_server, monkeypatch):
+    calls, replies, clients = api_server
+    monkeypatch.setattr(k8s, "READY_SECONDS", .05)
+    replies.extend([httpx.Response(201, json=pending()), event(pending("11")),
+                    httpx.Response(200, json=pending()), httpx.Response(200, json={})])
+    box = k8s.K8sSandbox(None)
+    with pytest.raises(TimeoutError):
+        asyncio.run(box.create())
+    assert box._id is None
+    assert [r.method for r in calls] == ["POST", "GET", "GET", "DELETE"]
+    assert json.loads(calls[-1].content) == {"preconditions": {"uid": "claim-uid"}}
+    assert all(c.is_closed for c in clients)
+
+
+def test_watch_delete_aborts_without_recreating(api_server):
+    calls, replies, _ = api_server
+    replies.extend([httpx.Response(201, json=pending()), event(claim(), "DELETED"), httpx.Response(404)])
+    with pytest.raises(RuntimeError, match="deleted"):
+        asyncio.run(k8s.K8sSandbox(None).create())
+    assert [r.method for r in calls] == ["POST", "GET", "GET"]
+
+
+def test_ready_claim_replaced_before_execution_is_rejected(api_server, monkeypatch):
+    calls, replies, _ = api_server
+    other = claim()
+    other["metadata"]["uid"] = "replacement"
+    replies.extend([httpx.Response(201, json=claim()), httpx.Response(200, json=other),
+                    httpx.Response(200, json=other)])
+    execute = AsyncMock()
+    monkeypatch.setattr(k8s, "_execute", execute)
+
+    async def run():
+        box = k8s.K8sSandbox(None)
+        await box.create()
+        with pytest.raises(RuntimeError, match="replaced"):
+            await box.run("normalize")
+        await box.destroy()
+
+    asyncio.run(run())
+    execute.assert_not_awaited()
+    assert [r.method for r in calls] == ["POST", "GET", "GET"]
