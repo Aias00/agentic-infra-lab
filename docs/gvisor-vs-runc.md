@@ -1,14 +1,14 @@
 # Runtime cost of runc and gVisor
 
-On one ARM64 worker, the clearest difference was in small-file I/O. For 256 cycles of writing, reading and deleting a 4 KiB file, gVisor took **2.87×** as long as runc under OpenSandbox and **2.45×** as long under Kubernetes Agent Sandbox. A short Python command in a ready sandbox took **5.4 ms and 3.8 ms** longer at the median, respectively. The working set of one idle Pod was about **18 MiB and 17 MiB** larger. Median in-memory SHA-256 times differed by less than 2%.
+Across two ARM64 Kind runs, gVisor took longer to write, read and remove 256 small files. Under OpenSandbox, the loop took **2.87×** as long as runc in the original run and **1.68×** in the repeat. Under Kubernetes Agent Sandbox the ratios were **2.45×** and **1.48×**. Idle working sets were **17–18 MiB** larger per Pod. A short Python command took **4–5 ms** longer in the original run and **8–14 ms** longer in the repeat, including the client round trip. Median in-memory SHA-256 times differed by less than 2% in each comparison.
 
-These samples show no consistent cold-start penalty. With 12 single-request cold starts per configuration, gVisor had slightly higher medians. With two concurrent requests, it had lower medians under both managers. Short-command timings include the client round trip to the manager or sandboxd.
+Cold starts varied between runs. The first run favored gVisor under two concurrent requests with both managers. In the repeat, only Agent Sandbox showed that direction. These measurements do not establish a reliable cold-start penalty.
 
 This experiment switches runtimes within each manager. [PR #30](https://github.com/rootsongjc/agentic-infra-lab/pull/30) holds gVisor fixed and compares managers using separate samples.
 
 [Local](local.md) keeps gVisor as its default. Only fixed synthetic workloads ran under runc. The four egress checks produced identical results, which cannot establish equivalent runtime isolation.
 
-## Results
+## Original results, December 14 Pacific time
 
 Compare adjacent columns within each manager. Latencies and working sets are medians. CPU is an average over the sampling interval. The client contacted each manager directly, excluding MCP, model and image services from the timings.
 
@@ -26,18 +26,39 @@ Compare adjacent columns within each manager. Latencies and working sets are med
 | Idle Pod working set (MiB) | 6.26 | 24.33 | 8.21 | 25.33 |
 | Idle CPU (millicores) | 0.09 | 0.39 | 0.41 | 4.19 |
 
+## End-to-end Kind run, December 24 UTC
+
+The [combined runner](../experiments/runtime/run.sh) at `00a4745` completed in 16 min 49 s (07:44:22–08:01:11 UTC). We used a fresh two-worker Kind cluster with Kubernetes v1.34.3 and containerd 2.2.0 on a shared Colima VM. We rebuilt the workload image and kept the manager and runtime versions fixed. We report the runs separately.
+
+The [four smoke runs](../experiments/runtime/records/kind-20261224/smoke.jsonl) preceded [104 distinct workload Pods](../experiments/runtime/records/kind-20261224/kind.jsonl) and [12 idle snapshots](../experiments/runtime/records/kind-20261224/idle.jsonl). All 12 warm Claims hit ready Pods. No first command needed a retry. All 48 JPEGs matched the original digest. All four combinations passed the egress, command recovery and expiry checks.
+
+| Median | OpenSandbox runc | OpenSandbox gVisor | K8s Agent Sandbox runc | K8s Agent Sandbox gVisor |
+| --- | ---: | ---: | ---: | ---: |
+| Small-file loop (ms) | 19.69 | 32.97 | 13.43 | 19.94 |
+| Short Python command (ms) | 218.10 | 231.71 | 8.22 | 16.64 |
+| Idle Pod working set (MiB) | 6.22 | 24.24 | 7.70 | 25.70 |
+| SHA-256 compute (ms) | 93.98 | 93.16 | 92.86 | 92.47 |
+| Cold through first command (ms) | 2,277.7 | 3,032.7 | 2,074.5 | 2,124.6 |
+| Concurrent first command per request (ms) | 3,171.7 | 3,356.7 | 2,574.8 | 2,310.6 |
+
+The OpenSandbox cold median differed by 755 ms on the repeat. The [paired check](../experiments/runtime/paired.py) swaps runtime labels within each of 12 rounds and compares absolute differences of medians over all 4,096 assignments. In manager order, the two-sided cold-start p-values were 0.773 and 0.641 originally, then 0.115 and 0.641 on the repeat. Runtime order alternated, so treat this as a sensitivity check.
+
+After timing ended, deleting server Pods first caused the two Deployments to create replacements. Cleanup finished with no remaining fixtures. The runner now deletes those Deployments first with foreground cascading. A separate Kind check using the same labels and lightweight containers saw two replacements before the change and zero after.
+
 ## Verify the measurements
 
-Run these commands from the repository root with Python 3.11 or later. Both use only the standard library and require no cluster or credentials.
+Run these commands from the repository root with Python 3.11 or later. These commands use only the standard library and require no cluster or credentials.
 
 ```sh
 python3 experiments/runtime/summarize.py
+python3 experiments/runtime/summarize.py experiments/runtime/records/kind-20261224
+python3 -m experiments.runtime.paired
 python3 -m unittest experiments.runtime.test_runtime
 ```
 
-The [workload records](../experiments/runtime/records/kind.jsonl) cover 104 distinct Pods. Pod names use aliases and run IDs have been removed. The script checks counts, round indexes, runtime, UID, image identity, output hashes, pool hits, egress, error recovery and expiry. The last column is gVisor minus runc. No first command required a retry. The [idle readings](../experiments/runtime/records/idle.jsonl) were collected separately.
+The original [workload records](../experiments/runtime/records/kind.jsonl) cover 104 distinct Pods. Pod names use aliases and run IDs have been removed. The script checks counts, round indexes, runtime, UID, image identity, output hashes, pool hits, egress, error recovery and expiry. The last column is gVisor minus runc. No first command required a retry. The [idle readings](../experiments/runtime/records/idle.jsonl) were collected separately.
 
-## How we measured
+## How we measured the original samples
 
 - **Date and versions.** We ran OpenSandbox 1.2.1 and Kubernetes Agent Sandbox v1.0.12 on 2026-12-14 Pacific time (UTC−08:00). The idle records use UTC. Their timestamps on December 15 at 02:21–02:24 correspond to December 14 at 18:21–18:24 locally.
 - **Controls.** An Apple M4 Pro ran Colima with 6 CPUs and 12 GiB and a Kind cluster running Kubernetes v1.34.3. All sandboxes used the same main image ID, UID 10001, 1 CPU and 512 MiB, without service account token or host path mounts. We checked Pod settings and the actual kernel. runc 1.2.9 reported `6.8.0-117-generic` and runsc release-20261123.1 reported `4.19.0-gvisor`.
@@ -59,7 +80,7 @@ This command measures only the environment where it runs.
 
 ## Repeat on an existing Kind cluster
 
-**Validation scope.** The table comes from ten separate workload batches (five modes per manager) and separate idle sampling. The [combined runner](../experiments/runtime/run.sh) has not been run end to end on a live cluster. It runs independently of PR #30.
+The original measurements used ten separate batches and separate idle sampling. The December 24 repeat used the combined runner below. It runs independently of PR #30.
 
 Use a dedicated IPv4 ARM64 Kind lab with two workers and a CNI that enforces NetworkPolicy. Only run the fixed synthetic workloads under runc. Prepare the following before starting.
 

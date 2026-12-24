@@ -43,8 +43,9 @@ existing=$(kubectl get --ignore-not-found -f "$out/fixture.yaml" -o name)
 remove_fixture() {
   # Keep isolation in place until the last claimed or pooled Pod is gone.
   local ext=extensions.agents.x-k8s.io
-  kubectl -n opensandbox-system delete pod,serviceaccount -l "ail.run=$run" --timeout=90s || return 1
-  kubectl -n opensandbox-system delete deployment,service,configmap,networkpolicy -l "ail.run=$run" --timeout=90s || return 1
+  # Deleting the server Pods first would make their ReplicaSets replace them.
+  kubectl -n opensandbox-system delete deployment -l "ail.run=$run" --cascade=foreground --timeout=90s || return 1
+  kubectl -n opensandbox-system delete pod,serviceaccount,service,configmap,networkpolicy -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n opensandbox delete role,rolebinding -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n ail-compare delete "sandboxclaims.$ext,sandboxwarmpools.$ext" -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n ail-compare delete "sandboxtemplates.$ext,role,rolebinding" -l "ail.run=$run" --timeout=90s || return 1

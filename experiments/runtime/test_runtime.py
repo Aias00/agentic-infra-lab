@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from experiments.runtime import probe, summarize
+from experiments.runtime import paired, probe, summarize
 
 RECORDS = Path(__file__).with_name("records")
 
@@ -29,6 +29,24 @@ class RuntimeTest(unittest.TestCase):
                 self.assertAlmostEqual(b["idle_mib"] - a["idle_mib"], idle_mib, places=0)
                 self.assertLess(abs(b["hash_ms"] / a["hash_ms"] - 1), 0.02)
                 self.assertLess(b["pair_ms"], a["pair_ms"])
+
+    def test_combined_kind_run(self):
+        root = RECORDS / "kind-20261224"
+        rows, idle = summarize.read(root / "kind.jsonl"), summarize.read(root / "idle.jsonl")
+        smoke = summarize.read(root / "smoke.jsonl")
+        summarize.validate(rows)
+        self.assertCountEqual([(r["manager"], r["runtime"]) for r in smoke],
+                              [(m, r) for m in summarize.MANAGERS for r in summarize.RUNTIMES])
+        self.assertEqual(len({r["image"] for r in rows + smoke}), 1)
+        self.assertEqual(sum(r["retries"] for r in rows), 0)
+        self.assertEqual({r["sha256"] for r in rows if "sha256" in r},
+                         {r["sha256"] for r in self.rows if "sha256" in r})
+        for manager, ratio, cold_p in (("open", 1.68, 0.1152), ("k8s", 1.48, 0.6406)):
+            self.assertEqual(sum(r["manager"] == manager for r in idle), 6)
+            a, b = (summarize.cell(rows, idle, manager, r) for r in summarize.RUNTIMES)
+            self.assertAlmostEqual(b["small_files_ms"] / a["small_files_ms"], ratio, places=2)
+            self.assertAlmostEqual(b["idle_mib"] - a["idle_mib"], 18, places=0)
+            self.assertAlmostEqual(paired.paired_check(rows, manager, "first_ms")[1], cold_p, places=4)
 
     def test_rejects_mismatched_runs(self):
         with self.assertRaises(ValueError):
