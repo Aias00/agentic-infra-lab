@@ -411,7 +411,13 @@ evaluated:
   agent-sandbox:
     layer: Sandbox Management (not used; the named first fallback if OpenSandbox fails on Kubernetes 1.37, owner decision 2026-11-27)
     repo: https://github.com/kubernetes-sigs/agent-sandbox
-    version: "v1.0.12"            # controller ran once in the local probe (compatibility.md, M15)
+    version: "v1.0.12"            # ARM64 Kind comparison in experiments/sandbox
+    # Temporary Python 3.12 client only. Profiles do not install these wheels.
+    comparison:
+      process_proto_sha256: 1d27cde050a024d250456abb8d71857a1f6debfa5f6667fb7fcf1a91678cd680
+      wheels:
+        grpcio-1.83.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl: 6fb8a1dd0c6f0f931e69e9d0dc6d1c406ed2a44fa963414eafba07b7fb685d16
+        protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl: e11e1f0180583a2af89db6a2ecd9e8dc40aa6d2988ca175bfd0e6d12ea72d74e
   agent-substrate-upstream:
     layer: Sandbox Management and egress control (not used; the runner-up variant V2a of docs/observability-options.md)
     repo: https://github.com/agent-substrate/substrate

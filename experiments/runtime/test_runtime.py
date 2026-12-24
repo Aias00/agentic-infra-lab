@@ -21,6 +21,15 @@ class RuntimeTest(unittest.TestCase):
                 self.assertAlmostEqual(b["first_ms"] - a["first_ms"], first_delta, places=3)
                 self.assertAlmostEqual(b["small_files_ms"] / a["small_files_ms"], file_ratio, places=2)
 
+    def test_reported_runtime_costs(self):
+        for manager, command_ms, idle_mib in (("open", 5.4, 18), ("k8s", 3.8, 17)):
+            with self.subTest(manager=manager):
+                a, b = (summarize.cell(self.rows, self.idle, manager, r) for r in summarize.RUNTIMES)
+                self.assertAlmostEqual(b["exec_ms"] - a["exec_ms"], command_ms, places=1)
+                self.assertAlmostEqual(b["idle_mib"] - a["idle_mib"], idle_mib, places=0)
+                self.assertLess(abs(b["hash_ms"] / a["hash_ms"] - 1), 0.02)
+                self.assertLess(b["pair_ms"], a["pair_ms"])
+
     def test_rejects_mismatched_runs(self):
         with self.assertRaises(ValueError):
             summarize.validate(self.rows[:-1])

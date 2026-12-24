@@ -1,6 +1,10 @@
 # Runtime cost of runc and gVisor
 
-On 2026-12-14 we compared the two runtimes on one ARM64 worker under OpenSandbox 1.2.1 and Kubernetes Agent Sandbox v1.0.12. With gVisor, median cold time through the first command increased by **23.9 ms and 5.5 ms** respectively. The small-file loop took **2.87 and 2.45 times** as long as under runc. For a file-heavy workload, repeat the test with representative file sizes and counts.
+On one ARM64 worker, the clearest difference was in small-file I/O. For 256 cycles of writing, reading and deleting a 4 KiB file, gVisor took **2.87×** as long as runc under OpenSandbox and **2.45×** as long under Kubernetes Agent Sandbox. A short Python command in a ready sandbox took **5.4 ms and 3.8 ms** longer at the median, respectively. The working set of one idle Pod was about **18 MiB and 17 MiB** larger. Median in-memory SHA-256 times differed by less than 2%.
+
+These samples show no consistent cold-start penalty. With 12 single-request cold starts per configuration, gVisor had slightly higher medians. With two concurrent requests, it had lower medians under both managers. Short-command timings include the client round trip to the manager or sandboxd.
+
+This experiment switches runtimes within each manager. [PR #30](https://github.com/rootsongjc/agentic-infra-lab/pull/30) holds gVisor fixed and compares managers using separate samples.
 
 [Local](local.md) keeps gVisor as its default. Only fixed synthetic workloads ran under runc. The four egress checks produced identical results, which cannot establish equivalent runtime isolation.
 
@@ -35,6 +39,7 @@ The [workload records](../experiments/runtime/records/kind.jsonl) cover 104 dist
 
 ## How we measured
 
+- **Date and versions.** We ran OpenSandbox 1.2.1 and Kubernetes Agent Sandbox v1.0.12 on 2026-12-14 Pacific time (UTC−08:00). The idle records use UTC. Their timestamps on December 15 at 02:21–02:24 correspond to December 14 at 18:21–18:24 locally.
 - **Controls.** An Apple M4 Pro ran Colima with 6 CPUs and 12 GiB and a Kind cluster running Kubernetes v1.34.3. All sandboxes used the same main image ID, UID 10001, 1 CPU and 512 MiB, without service account token or host path mounts. We checked Pod settings and the actual kernel. runc 1.2.9 reported `6.8.0-117-generic` and runsc release-20261123.1 reported `4.19.0-gvisor`.
 - **Allocation and teardown.** Each combination had 12 cold runs with cached images, 6 warm runs and 3 pairs of concurrent requests. Runtime order alternated each round. First-command timing ran from the request until Python returned the kernel and UID. Concurrent timings are per request. We polled the Kubernetes API every 100 ms after deletion. Pod disappearance does not establish when the node released resources.
 - **Manager differences.** Two temporary OpenSandbox servers on the other worker shared a controller and proxied requests to execd. Warm timing began when the client took a prepared instance. Agent Sandbox used separate templates and warm pools. Timing included the Claim request and all 12 Claims hit previously ready Pods. The client used sandboxd directly over gRPC and REST. Cross-manager differences include transport and readiness probe costs.
@@ -50,4 +55,24 @@ Run [probe.py](../experiments/runtime/probe.py) in a writable working directory 
 python3 probe.py
 ```
 
-This command measures only the environment where it runs. The full data came from separate Kind batches. The included tools recompute the results and repeat the in-sandbox loops. They do not provision a cluster, allocate sandboxes or switch runtimes.
+This command measures only the environment where it runs.
+
+## Repeat on an existing Kind cluster
+
+**Validation scope.** The table comes from ten separate workload batches (five modes per manager) and separate idle sampling. The [combined runner](../experiments/runtime/run.sh) has not been run end to end on a live cluster. It runs independently of PR #30.
+
+Use a dedicated IPv4 ARM64 Kind lab with two workers and a CNI that enforces NetworkPolicy. Only run the fixed synthetic workloads under runc. Prepare the following before starting.
+
+- Use runc as the default on both workers. Install gVisor and its [RuntimeClass](../components/gvisor/manifests/runtimeclass.yaml) and label exactly one worker `agentic-infra-lab/gvisor=true`. Load `docker.io/library/ail-demo:dev` built from `apps/demo` on that worker and cache the execd and sandboxd images. Two temporary OpenSandbox servers run on the other worker.
+- Install OpenSandbox 1.2.1 (BatchSandbox) and [Agent Sandbox v1.0.12 with extensions](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) with one replica of each controller. Keep the `opensandbox-server` deployment and service account and the `opensandbox-api-key` Secret in `opensandbox-system`, plus the [sandbox-isolation policy](../components/opensandbox/manifests/sandbox-network-policy.yaml) in `opensandbox`.
+- Create an empty `ail-compare` namespace. Configure [Agentgateway egress](../components/agentgateway/manifests/sandbox-egress.yaml) and allow ingress to `inference/inference-gateway` on TCP 3128 from both `opensandbox` and `ail-compare`. The runner leaves gateway policy unchanged.
+- Select the lab's Docker context. The host needs kind, kubectl, Python 3.11+, pip, PyYAML, curl, tar and protoc 36.2. Allow kubectl to manage temporary resources and read kubelet stats via the node proxy. The host downloads and verifies client files from GitHub and PyPI. Only the temporary client Pod installs the gRPC dependencies.
+
+Replace `my-lab` with the lab cluster name. The first command runs one workload per combination. The second also collects and summarizes the full matrix.
+
+```sh
+KIND_CLUSTER=my-lab experiments/runtime/run.sh --smoke
+KIND_CLUSTER=my-lab experiments/runtime/run.sh
+```
+
+The runner creates a temporary client, RBAC, network policies, templates, pools and two servers. It cleans up by the run's `ail.run` label on exit. After a forced interruption, check for remaining resources with the printed label. New `kind.jsonl` and `idle.jsonl` files go under `.out/runtime-run.*/`. Replace Pod names with aliases before publishing.
