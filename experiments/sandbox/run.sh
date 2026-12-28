@@ -30,28 +30,47 @@ python3 "$dir/prepare.py" "$out" "$ip" "$run"
 existing=$(kubectl get --ignore-not-found -f "$out/fixture.yaml" -o name)
 [ -z "$existing" ] || { echo "Fixture already exists: $existing" >&2; exit 1; }
 
+tracking=no
 remove_fixture() {
   # Keep isolation in place until the last claimed or pooled Pod is gone.
   local ext=extensions.agents.x-k8s.io remaining=""
   local owner="ail.owner=$run"
-  # Stop the client before sweeping work it may have created just before interruption.
+  # Close registration before stopping the client. A missing or partial snapshot
+  # cannot establish that all creates have returned.
+  local pending="" snapshot request found unresolved
+  if [ "$tracking" = yes ]; then
+    snapshot=$(kubectl -n opensandbox-system exec ail-compare -- python /tmp/track_creates.py "$run") || return 1
+    [[ "$snapshot" =~ ^([0-9a-f]{32}[[:space:]])*END$ ]] || return 1
+    printf '%s\n' "$snapshot" > "$out/pending.txt" || return 1
+    pending=${snapshot%END}
+  fi
   kubectl -n opensandbox-system delete pod -l "ail.run=$run,app=ail-compare" --timeout=90s || return 1
-  # OpenSandbox may finish an in-flight create after the first empty list.
-  # Sweep for the client's 60s readiness window, allowing 30s more for Pod deletion.
-  local start=$SECONDS elapsed
+
+  # A disconnected create may still commit. Require a matching BatchSandbox
+  # for each unknown outcome before deleting any evidence or trusting an empty list.
+  local start=$SECONDS
   while true; do
-    elapsed=$((SECONDS - start))
-    if (( elapsed >= 90 )); then
-      echo "Could not confirm OpenSandbox cleanup for $owner: $remaining" >&2
+    if (( SECONDS - start >= 90 )); then
+      echo "Could not confirm OpenSandbox cleanup for $owner. Pending: $pending Remaining: $remaining" >&2
       return 1
     fi
-    remaining=$(kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods \
-      -l "$owner" -o name --request-timeout=10s) || return 1
-    if [ -n "$remaining" ]; then
+    unresolved=""
+    for request in $pending; do
+      found=$(kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io \
+        -l "$owner,ail.request=$request" -o name --request-timeout=10s) || return 1
+      if [ -n "$found" ]; then
+        printf '%s\n' "$request" >> "$out/committed.txt" || return 1
+      else
+        unresolved+="$request "
+      fi
+    done
+    pending=$unresolved
+    if [ -z "$pending" ]; then
+      remaining=$(kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods \
+        -l "$owner" -o name --request-timeout=10s) || return 1
+      if [ -z "$remaining" ]; then break; fi
       kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "$owner" \
         --cascade=foreground --ignore-not-found --wait=false --request-timeout=10s || return 1
-    elif (( elapsed >= 60 )); then
-      break
     fi
     sleep 2
   done
@@ -83,8 +102,11 @@ trap cleanup EXIT
 kubectl create -f "$out/fixture.yaml"
 kubectl -n opensandbox-system wait --for=condition=Ready pod/ail-compare --timeout=90s
 client() { kubectl -n opensandbox-system exec -i ail-compare -- "$@"; }
-(cd "$out" && COPYFILE_DISABLE=1 tar -cf - *.whl process_pb2.py) | client tar xf - -C /tmp
+cp experiments/track_creates.py "$out/"
+(cd "$out" && COPYFILE_DISABLE=1 tar -cf - *.whl process_pb2.py track_creates.py) | client tar xf - -C /tmp
 client sh -ec 'cd /tmp; python -m pip install --no-deps --no-index --target=/tmp/vendor *.whl'
+client mkdir "/tmp/$run" "/tmp/$run/pending"
+tracking=yes
 measure() {
   client env PYTHONPATH=/tmp/vendor:/tmp:/app python -B -u - "$@" < "$dir/compare.py"
 }

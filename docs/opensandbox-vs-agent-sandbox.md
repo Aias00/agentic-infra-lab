@@ -92,15 +92,26 @@ KIND_CLUSTER=my-lab experiments/sandbox/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/sandbox/run.sh
 ```
 
-Results go to `.out/sandbox-run.*`. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. An in-flight create can finish after the client exits. Even if the first list is empty, the runner keeps checking and deleting matching workloads for 60 seconds. It stops polling at 90 seconds. A failed query or timeout leaves the remaining fixture in place and the runner exits with an error. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
+Results go to `.out/sandbox-run.*`. The client registers a unique `ail.request` before each OpenSandbox create and clears it on success. On exit, the runner blocks new registrations, saves outstanding IDs in `pending.txt` and stops the client. It records each matching BatchSandbox in `committed.txt` by request ID. An empty list alone cannot rule out a late create. If any outcome remains unknown, a query fails or the 90-second polling window expires, the runner exits with an error and leaves the remaining fixture in place. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
 
-If forced termination bypasses the exit handler, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Stop only the matching client and inspect the owner selector before deleting workloads.
+If forced termination bypasses cleanup, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Freeze registration and save the output before stopping the client. A complete snapshot ends with `END`. If the runner already stopped the client, use its saved snapshot.
+
+```sh
+kubectl -n opensandbox-system exec ail-compare -- python /tmp/track_creates.py "${run:?}"
+```
+
+Only proceed with a complete snapshot. Stop the matching client and check the request labels.
 
 ```sh
 kubectl -n opensandbox-system delete pod -l "ail.run=${run:?},app=ail-compare"
-kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" -L ail.request
+```
+
+Account for every ID before deleting anything else. Match each ID to a listed BatchSandbox, an entry in `committed.txt` from this run or a definitive server-side outcome. If evidence is missing, keep the fixture and investigate.
+
+```sh
 kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" --cascade=foreground --timeout=90s
 kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
 ```
 
-Repeat the owner-scoped queries and deletion every few seconds for at least 60 seconds after stopping the client. Clean up the remaining `ail.run=$run` fixture only when the final query succeeds and returns no objects.
+Remove the remaining `ail.run=$run` fixture only when the final query succeeds and returns no BatchSandboxes or Pods.
