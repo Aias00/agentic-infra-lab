@@ -1,15 +1,19 @@
-"""In-memory state: jobs, the counters of Act 3, and the WebSocket hub.
+"""Persistent job state, the counters of Act 3, and the WebSocket hub.
 
-No database (docs/demo.md, section 6): a restart loses the queue. Images are files in
-the data directory.
+Job metadata is stored in SQLite under the data directory. Uploaded photos and
+results remain files beside the database, so a Pod restart preserves completed jobs.
+Queued and running jobs are marked interrupted when a new process loads the state.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import secrets
+import sqlite3
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .config import TAP_LIMIT, Settings
 
@@ -30,6 +34,7 @@ class Job:
     steps: list[dict] = field(default_factory=list)          # what the agent did, in order
     model_usage: list[dict] = field(default_factory=list)
     started_ns: int = 0
+    ended_ns: int = 0               # wall-clock end; the picture can arrive before the job ends
     spans: list[dict] = field(default_factory=list, repr=False)   # the application's own spans of this job
     trace_id: str = field(default_factory=lambda: secrets.token_hex(16))
     span_id: str = field(default_factory=lambda: secrets.token_hex(8))
@@ -84,6 +89,30 @@ class Job:
                 "source": f"/api/images/{self.id}-source.jpg" if self.has_source else None,
                 "trace_id": self.trace_id, "image": f"/api/images/{self.id}.jpg" if self.status == "done" else None}
 
+    def persisted(self) -> dict:
+        """Return durable fields while excluding photo bytes and live asyncio tasks."""
+        return {
+            "id": self.id, "instruction": self.instruction, "theme": self.theme,
+            "status": self.status, "stage": self.stage, "error": self.error,
+            "created": self.created, "timings": self.timings, "steps": self.steps,
+            "model_usage": self.model_usage, "started_ns": self.started_ns,
+            "ended_ns": self.ended_ns, "spans": self.spans,
+            "trace_id": self.trace_id, "span_id": self.span_id,
+            "sandbox_id": self.sandbox_id,
+            "normalized": self.normalized, "edited": self.edited,
+            "finished_by": self.finished_by, "prompt": self.prompt,
+            "backend": self.backend, "backend_real": self.backend_real,
+            "mode": self.mode, "description": self.description,
+            "image_prompt": self.image_prompt, "description_cut": self.description_cut,
+            "has_source": self.has_source, "attempts": self.attempts,
+            "prepared": self.prepared, "prompt_added": self.prompt_added,
+            "edit_error": self.edit_error, "finish_called": self.finish_called,
+            "edit_at": self.edit_at, "raced": self.raced, "race": self.race,
+            "race_records": self.race_records, "edit_started_ns": self.edit_started_ns,
+            "origin": self.origin, "upload_bytes": self.upload_bytes,
+            "upload_ms": self.upload_ms, "fallback": self.fallback,
+        }
+
 
 class QueueFull(Exception):
     pass
@@ -92,7 +121,15 @@ class QueueFull(Exception):
 class State:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        self._database = sqlite3.connect(settings.data_dir / "jobs.sqlite3", check_same_thread=False)
+        self._database.execute(
+            "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+        )
+        self._database.commit()
         self.jobs: dict[str, Job] = {}
+        self._saved_payloads: dict[str, str] = {}
+        self._pending_jobs: dict[str, Job] = {}
         self.queue: asyncio.Queue[Job] = asyncio.Queue()
         self.clients: set[asyncio.Queue[str]] = set()
         self.stage_photo: bytes | None = None
@@ -102,6 +139,98 @@ class State:
         self.backend_name, self.backend_real, self.backend_mode = "stub", False, "stub"
         self.prepared = False   # a sandbox and a runtime stand ready for the next job
         self.simulation: dict | None = None   # set by simulate.py only: nothing real runs, and the page says so
+        self._load_jobs()
+
+    def _input_path(self, job_id: str) -> Path:
+        return self.settings.data_dir / "jobs" / job_id / "input.jpg"
+
+    def _save_input(self, job: Job) -> None:
+        path = self._input_path(job.id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".part")
+        temporary.write_bytes(job.photo)
+        temporary.replace(path)
+
+    def input_photo(self, job_id: str) -> bytes:
+        """Read an input on demand without retaining historical photos in memory."""
+        job = self.jobs[job_id]
+        if job.photo:
+            return job.photo
+        return self._input_path(job_id).read_bytes()
+
+    @staticmethod
+    def _payload(job: Job) -> str:
+        return json.dumps(job.persisted(), ensure_ascii=False, separators=(",", ":"))
+
+    def _save_jobs(self, jobs: Iterable[Job]) -> None:
+        changed = []
+        finished = []
+        for job in jobs:
+            # Completion of the root span follows sandbox cleanup, after the picture is shown.
+            ended = next((span.get("end_ns", 0) for span in job.spans
+                          if span.get("id") == job.span_id), 0)
+            if ended:
+                job.ended_ns = ended
+            payload = self._payload(job)
+            if self._saved_payloads.get(job.id) != payload:
+                changed.append((job.id, payload))
+            if job.status in {"done", "failed"} and job.ended_ns:
+                finished.append(job.id)
+        if not changed:
+            return
+        with self._database:
+            self._database.executemany(
+                "INSERT INTO jobs(id, payload) VALUES(?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+                changed,
+            )
+        # Update the comparison cache only after the whole transaction commits.
+        self._saved_payloads.update(changed)
+        # A root span ends after cleanup. Terminal jobs then remain immutable history.
+        for job_id in finished:
+            self._saved_payloads.pop(job_id, None)
+            self._pending_jobs.pop(job_id, None)
+
+    def _load_jobs(self) -> None:
+        rows = self._database.execute("SELECT payload FROM jobs ORDER BY rowid").fetchall()
+        interrupted: list[Job] = []
+        for (raw,) in rows:
+            data = json.loads(raw)
+            job = Job(data["id"], data["instruction"], data.get("theme"), b"")
+            for key, value in data.items():
+                if key not in {"id", "instruction", "theme"} and hasattr(job, key):
+                    setattr(job, key, value)
+            job.spans_sent = len(job.spans)
+            if job.status in {"queued", "running"}:
+                job.status = "failed"
+                job.error = "application restarted before the job completed"
+                job.ended_ns = time.time_ns()
+                interrupted.append(job)
+                self._pending_jobs[job.id] = job
+            self.jobs[job.id] = job
+        self._save_jobs(interrupted)
+
+    def clear_jobs(self, statuses: set[str] | None = None) -> None:
+        selected = [job for job in self.jobs.values()
+                    if statuses is None or job.status in statuses]
+        if not selected:
+            return
+        # Commit the metadata deletion before touching memory or files. A failed SQL
+        # transaction leaves everything available for an operator to retry.
+        with self._database:
+            self._database.executemany("DELETE FROM jobs WHERE id = ?",
+                                       [(job.id,) for job in selected])
+        for job in selected:
+            self.jobs.pop(job.id, None)
+            self._pending_jobs.pop(job.id, None)
+            self._saved_payloads.pop(job.id, None)
+            for filename in (f"{job.id}.jpg", f"{job.id}-source.jpg"):
+                (self.settings.data_dir / "images" / filename).unlink(missing_ok=True)
+            path = self._input_path(job.id)
+            path.unlink(missing_ok=True)
+            path.with_suffix(".part").unlink(missing_ok=True)
+            if path.parent.is_dir() and not any(path.parent.iterdir()):
+                path.parent.rmdir()
 
     # -- jobs ----------------------------------------------------------------------------
     def submit(self, instruction: str, theme: str | None, photo: bytes, origin: str = "control") -> Job:
@@ -109,7 +238,10 @@ class State:
             raise QueueFull("the queue is full")
         job = Job(id=secrets.token_urlsafe(8), instruction=instruction, theme=theme, photo=photo,
                   origin=origin, upload_bytes=len(photo))
+        self._save_input(job)
         self.jobs[job.id] = job
+        self._pending_jobs[job.id] = job
+        self._save_jobs([job])
         self.queue.put_nowait(job)
         return job
 
@@ -139,6 +271,7 @@ class State:
                 "simulation": self.simulation}
 
     def publish(self) -> None:
+        self._save_jobs(self._pending_jobs.values())
         message = json.dumps(self.snapshot())
         for client in list(self.clients):
             if client.full():      # a slow page skips states; the next one it reads is current

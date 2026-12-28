@@ -27,6 +27,12 @@ Downloads use the versions and checksums in [versions.yaml](../versions.yaml). T
 
 To add Jaeger, run both `make deploy PROFILE=local TRACING=on` and `make verify PROFILE=local TRACING=on`.
 
+## Photo job persistence
+
+The photo application uses a single replica and the 5 GiB `demo-app-data` claim with the cluster's default StorageClass. SQLite stores job metadata and completed timing spans. Inputs and results are files on the same volume. After a restart, completed jobs still serve their pictures. The application reads input bytes only on demand. Queued or running jobs become interrupted failures to avoid repeating an external image request.
+
+The presenter purge action removes finished and failed jobs and their images. On GCE K3s, `local-path` retains the data on the same node across Pod replacement. It does not protect against node loss. Migrating from an existing `emptyDir` requires copying any files you need before replacing the old Pod.
+
 ## Existing Kind cluster with HiRoute
 
 On 2026-12-14 a BusyBox Pod on the ARM64 Kind cluster `hiroute-k8s` (Kubernetes v1.34.3) reported `4.19.0-gvisor`. It reached HiRoute readiness before the sandbox policy was applied. The same direct connection timed out afterwards. Agentgateway, OpenSandbox, the simulated llm-d route and monitoring were deployed on this cluster.
@@ -51,7 +57,7 @@ On 2026-12-14 both demos called the temporary upstream through the in-cluster Ag
 
 ### Direct HiRoute model calls
 
-On the existing Kind lab, `model hiroute` sends model requests from both applications directly to HiRoute at `/v1/chat/completions`. Agentgateway still provides page ingress, MCP authentication, tool access and sandbox egress. There is no automatic model fallback. Switching restarts both consoles and clears temporary job state.
+On the existing Kind lab, `model hiroute` sends model requests from both applications directly to HiRoute at `/v1/chat/completions`. Agentgateway still provides page ingress, MCP authentication, tool access and sandbox egress. There is no automatic model fallback. Switching restarts both consoles and resets transient process state; persisted photo jobs remain on the demo data volume.
 
 Provision the dedicated `ail-hiroute-direct` Secret in `demo` with a Pod-reachable `baseURL` ending in `/v1`, the `model` and the full `Authorization` header value. Pod loopback refers to the Pod itself. Prefer HTTPS and restrict HTTP to trusted private networks. Only the two consoles mount this Secret. Restart them after rotating the credential. The switch saves the selection in Git-ignored `.out/kind/model-gateway`.
 
@@ -66,7 +72,7 @@ On 2026-12-14 HiRoute rejected the Harness default `store: false` with HTTP 400.
 
 ### Switch both demos to Pi
 
-On the ARM64 Kind lab, run the following with both demos installed and idle. The switch rebuilds and restarts the two consoles and clears their in-memory results. It preserves the model gateway, MCP routes, sandbox manager and checkout fixture. The selection is saved in `.out/kind/harness`. New installations default to DeepSeek Harness.
+On the ARM64 Kind lab, run the following with both demos installed and idle. The switch rebuilds and restarts the two consoles, resetting transient counters and WebSocket state while retaining persisted photo jobs on the demo data volume. It preserves the model gateway, MCP routes, sandbox manager and checkout fixture. The selection is saved in `.out/kind/harness`. New installations default to DeepSeek Harness.
 
 ```sh
 hack/local/kind-hiroute.sh harness pi
@@ -89,7 +95,7 @@ hack/local/kind-hiroute.sh verify
 hack/local/kind-hiroute.sh sandbox opensandbox
 ```
 
-Keep the entry forward running. Switching rebuilds the clients and restarts the two consoles and sandbox MCP service, clearing in-memory demo state. Wait for jobs to finish first. The model route, gateway authentication and checkout probe are preserved. Unused prepared sandboxes expire after at most 30 minutes. A subsequent full deployment defaults to OpenSandbox.
+Keep the entry forward running. Switching rebuilds the clients and restarts the two consoles and sandbox MCP service, resetting transient process state while retaining persisted photo jobs on the demo data volume. Wait for jobs to finish first. The model route, gateway authentication and checkout probe are preserved. Unused prepared sandboxes expire after at most 30 minutes. A subsequent full deployment defaults to OpenSandbox.
 
 The consoles use a dedicated service account for Claims in `ail-agent-sandbox`. The MCP server can only get a Claim by name and accepts predefined photo demo commands. Sandbox Pods have no service account token and can reach only the egress proxy on port 3128. The consoles display the active backend. See the [experiment report](../experiments/README.md).
 

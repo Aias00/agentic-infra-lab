@@ -7,6 +7,18 @@
 #   mcp-api-keys (namespace inference)  copied into `demo` as `demo-app` by the deploy step
 #   opensandbox-api-key                 likewise
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: demo-app-data
+  namespace: demo
+spec:
+  accessModes: [ReadWriteOnce]
+  # Use the cluster default so the claim works with local-path and standard.
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
 kind: Service
 metadata:
   name: demo-app
@@ -28,7 +40,7 @@ metadata:
   labels:
     app.kubernetes.io/name: demo-app
 spec:
-  replicas: 1          # state is in memory: one replica, by design (docs/demo.md, section 6)
+  replicas: 1          # workers and WebSocket state are process-local, so keep one replica
   strategy:
     type: Recreate
   selector:
@@ -94,7 +106,7 @@ spec:
             - {name: data, mountPath: /data}
       volumes:
         - name: data
-          emptyDir: {sizeLimit: 2Gi}
+          persistentVolumeClaim: {claimName: demo-app-data}
 ---
 # The OpenSandbox MCP server (opensandbox-mcp 1.3.1, Streamable HTTP), reached only
 # through Agentgateway's /mcp endpoint (NetworkPolicy in the MCP manifest).

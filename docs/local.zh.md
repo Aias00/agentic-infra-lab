@@ -31,6 +31,12 @@ make demo PROFILE=local
 
 如需 Jaeger，执行 `make deploy PROFILE=local TRACING=on` 和 `make verify PROFILE=local TRACING=on`。
 
+## 照片任务持久化
+
+照片应用使用单副本和 5 GiB 的 `demo-app-data` 卷，存储类沿用集群默认值。SQLite 保存任务元数据和已结束的时间跨度，输入图和结果图保存在同一卷。重启后仍可查看已完成任务的结果，原图按需读取。排队中和运行中的任务标记为中断失败，避免自动重复调用外部图像服务。
+
+演示者清理历史时会删除已完成和失败的任务及其图片。GCE K3s 的 `local-path` 可以在同一节点的 Pod 替换后保留数据，无法防止节点丢失。从 `emptyDir` 迁移时，需在替换原 Pod 前复制要保留的文件。
+
 ## 在已有 Kind 集群上使用 HiRoute
 
 2026-12-14，在 ARM64 Kind 集群 `hiroute-k8s`（Kubernetes v1.34.3）上，BusyBox Pod 返回了 `4.19.0-gvisor`。应用沙箱网络策略前可访问 HiRoute 就绪接口，应用后直连同一地址超时。该集群已部署 Agentgateway、OpenSandbox、llm-d 模拟路由和监控组件。
@@ -55,7 +61,7 @@ hack/local/kind-hiroute.sh render
 
 ### 两个演示直连 HiRoute
 
-在已有 Kind 实验环境中，`model hiroute` 将两个应用的模型请求直接发往 HiRoute 的 `/v1/chat/completions`。页面入口、MCP 鉴权、工具和沙箱出站仍由 Agentgateway 提供。应用不自动回退到其他模型。切换会重启两个控制台并清空临时任务状态。
+在已有 Kind 实验环境中，`model hiroute` 将两个应用的模型请求直接发往 HiRoute 的 `/v1/chat/completions`。页面入口、MCP 鉴权、工具和沙箱出站仍由 Agentgateway 提供。应用不自动回退到其他模型。切换会重启两个控制台并重置进程内临时状态，已持久化的照片任务仍保留在演示数据卷中。
 
 在 `demo` 命名空间准备专用 Secret `ail-hiroute-direct`，包含 Pod 可访问的 `baseURL`（以 `/v1` 结尾）、`model` 和完整的 `Authorization` 请求头值。Pod 的回环地址指向 Pod 自身。优先使用 HTTPS，HTTP 仅用于受信任的私有网络。只有两个控制台挂载该 Secret，更新密钥后需要重启控制台。切换结果保存在 Git 忽略的 `.out/kind/model-gateway`。
 
@@ -70,7 +76,7 @@ hack/local/kind-hiroute.sh model agentgateway
 
 ### 两个演示切换到 Pi
 
-在 ARM64 Kind 实验环境中，确认两个演示均已安装且空闲后执行下列命令。切换会重新构建并重启两个控制台，清空内存中的任务结果。模型网关、MCP 路由、沙箱管理器和 checkout 工作负载保持不变。选择保存在 `.out/kind/harness`，新安装默认使用 DeepSeek Harness。
+在 ARM64 Kind 实验环境中，确认两个演示均已安装且空闲后执行下列命令。切换会重新构建并重启两个控制台，重置进程内计数器和 WebSocket 状态，演示数据卷中的已持久化照片任务会保留。模型网关、MCP 路由、沙箱管理器和 checkout 工作负载保持不变。选择保存在 `.out/kind/harness`，新安装默认使用 DeepSeek Harness。
 
 ```sh
 hack/local/kind-hiroute.sh harness pi
@@ -93,7 +99,7 @@ hack/local/kind-hiroute.sh verify
 hack/local/kind-hiroute.sh sandbox opensandbox
 ```
 
-切换时保持入口转发运行。该操作重建客户端镜像，重启两个控制台及沙箱 MCP 服务，清空内存中的演示状态。先等任务结束。命令保留模型路由、网关鉴权和 checkout 探针配置。预热实例归各管理器回收，未被立即清理的实例最多保留 30 分钟。后续完整部署默认使用 OpenSandbox。
+切换时保持入口转发运行。该操作重建客户端镜像，重启两个控制台及沙箱 MCP 服务，重置进程内临时状态，演示数据卷中的已持久化照片任务会保留。先等任务结束。命令保留模型路由、网关鉴权和 checkout 探针配置。预热实例归各管理器回收，未被立即清理的实例最多保留 30 分钟。后续完整部署默认使用 OpenSandbox。
 
 在 `ail-agent-sandbox` 命名空间中，两个控制台使用专用服务账号申请和回收 Claim。MCP 端只可按名称读取 Claim，且只接受照片任务的预定命令。沙箱不挂载服务账号令牌，只能通过 3128 端口出站。控制台显示当前后端，实测数据见[实验报告](../experiments/README.zh.md)。
 

@@ -219,7 +219,10 @@ def build(settings: Settings, state: State, worker=None, telemetry=None, extra_r
         if job is not None:
             # A job is under way until its own span has ended: the picture is shown before that.
             started = bool(job.started_ns)
-            running = started and not any(span["id"] == job.span_id for span in job.spans)
+            # The monotonic start only exists for work owned by this process. Old
+            # records may have a wall-clock start but no root span or end time.
+            running = bool(job.started and started and not job.ended_ns
+                           and not any(span["id"] == job.span_id for span in job.spans))
             calls = [(step.get("at"), step.get("detail", "")) for step in job.steps if step.get("tool") in TOOL_CALLS]
             waiting = own_rows([], job.started_ns, now_ns(), list(job.open_spans.values())) if running else []
             if running:   # the job's own span is sent when the job ends; until then it runs to now
@@ -412,11 +415,7 @@ def build(settings: Settings, state: State, worker=None, telemetry=None, extra_r
             task.add_done_callback(tasks.discard)
             task.add_done_callback(drilling.discard)
         elif action == "purge":
-            for job in list(state.jobs.values()):
-                if job.status in ("done", "failed"):
-                    (settings.data_dir / "images" / f"{job.id}.jpg").unlink(missing_ok=True)
-                    (settings.data_dir / "images" / f"{job.id}-source.jpg").unlink(missing_ok=True)
-                    del state.jobs[job.id]
+            state.clear_jobs({"done", "failed"})
             state.stage_photo = None
         else:
             return error(404, "no such control")

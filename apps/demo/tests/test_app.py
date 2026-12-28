@@ -859,3 +859,41 @@ def test_a_last_step_run_in_the_background_is_shown_as_such():
     assert call({"command": "finish", "background": True})["detail"] == "finish (in the background)"
     assert call({"command": "finish", "background": False})["detail"] == "finish"
     assert agent.is_finish(call({"command": "finish", "background": True}))
+
+
+def test_completed_job_after_restart_serves_result_and_stops_trace(tmp_path):
+    conf = settings(tmp_path)
+    first = State(conf)
+    job = first.submit("draw", None, jpeg())
+    job.status, job.started_ns = "done", 1_000_000
+    job.timings["picture"] = 5
+    job.spans.append({"id": job.span_id, "name": "demo app: job",
+                      "start_ns": job.started_ns, "end_ns": 9_000_000})
+    result = jpeg((48, 48))
+    (tmp_path / "images").mkdir(exist_ok=True)
+    (tmp_path / "images" / f"{job.id}.jpg").write_bytes(result)
+    first.publish()
+    restored = State(conf)
+    client = TestClient(web.build(conf, restored), cookies={"ail_presenter": "secret-token"})
+    assert client.get(f"/api/images/{job.id}.jpg").content == result
+    trace = client.get(f"/api/trace/{job.trace_id}").json()
+    assert trace["running"] is False
+    assert trace["total_ms"] == 8
+    assert client.post("/api/control/purge").is_success
+    assert client.get(f"/api/images/{job.id}.jpg").status_code == 404
+    assert job.id not in State(conf).jobs
+
+
+@pytest.mark.parametrize("status", ["done", "failed", "running"])
+def test_restored_trace_without_root_is_not_live(tmp_path, status):
+    conf = settings(tmp_path)
+    first = State(conf)
+    job = first.submit("draw", None, b"photo")
+    job.started_ns, job.status = 1_000_000, status
+    if status == "done":
+        job.timings["picture"] = 1
+    first.publish()
+    client = TestClient(web.build(conf, State(conf)), cookies={"ail_presenter": "secret-token"})
+    trace = client.get(f"/api/trace/{job.trace_id}").json()
+    assert trace["running"] is False
+    assert not any(row.get("live") for row in trace["rows"])
