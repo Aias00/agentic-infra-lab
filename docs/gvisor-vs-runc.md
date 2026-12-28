@@ -104,7 +104,7 @@ KIND_CLUSTER=my-lab experiments/runtime/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/runtime/run.sh
 ```
 
-New records go under `.out/runtime-run.*/`. Replace Pod names with aliases before publishing. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
+New records go under `.out/runtime-run.*/`. Replace Pod names with aliases before publishing. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. An in-flight create can finish after the client exits. Even if the first list is empty, the runner keeps checking and deleting matching workloads for 60 seconds. It stops polling at 90 seconds. A failed query or timeout leaves the remaining fixture in place and the runner exits with an error. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
 
 If forced termination bypasses the exit handler, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Stop only the matching client and inspect the owner selector before deleting workloads.
 
@@ -115,4 +115,4 @@ kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owne
 kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
 ```
 
-Only after the final query succeeds and returns no objects, clean up the remaining fixture selected by `ail.run=$run`. Keep both temporary OpenSandbox servers running until that check passes.
+Repeat the owner-scoped queries and deletion every few seconds for at least 60 seconds after stopping the client. Clean up the remaining `ail.run=$run` fixture only when the final query succeeds and returns no objects. Keep both temporary OpenSandbox servers running until that check passes.

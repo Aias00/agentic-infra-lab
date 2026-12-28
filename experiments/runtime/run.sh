@@ -42,22 +42,29 @@ existing=$(kubectl get --ignore-not-found -f "$out/fixture.yaml" -o name)
 
 remove_fixture() {
   # Keep isolation in place until the last claimed or pooled Pod is gone.
-  local ext=extensions.agents.x-k8s.io remaining
+  local ext=extensions.agents.x-k8s.io remaining=""
   local owner="ail.owner=$run"
   # Stop the client before sweeping work it may have created just before interruption.
   kubectl -n opensandbox-system delete pod -l "ail.run=$run,app=ail-compare" --timeout=90s || return 1
-  kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "$owner" \
-    --cascade=foreground --timeout=90s || return 1
-  for _ in {1..90}; do
+  # OpenSandbox may finish an in-flight create after the first empty list.
+  # Sweep for the client's 60s readiness window, allowing 30s more for Pod deletion.
+  local start=$SECONDS elapsed
+  while true; do
+    elapsed=$((SECONDS - start))
+    if (( elapsed >= 90 )); then
+      echo "Could not confirm OpenSandbox cleanup for $owner: $remaining" >&2
+      return 1
+    fi
     remaining=$(kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods \
-      -l "$owner" -o name) || return 1
-    [ -z "$remaining" ] && break
-    sleep 1
+      -l "$owner" -o name --request-timeout=10s) || return 1
+    if [ -n "$remaining" ]; then
+      kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "$owner" \
+        --cascade=foreground --ignore-not-found --wait=false --request-timeout=10s || return 1
+    elif (( elapsed >= 60 )); then
+      break
+    fi
+    sleep 2
   done
-  if [ -n "$remaining" ]; then
-    echo "OpenSandbox resources still present for ail.owner=$run: $remaining" >&2
-    return 1
-  fi
   # Deleting the server Pods first would make their ReplicaSets replace them.
   kubectl -n opensandbox-system delete deployment -l "ail.run=$run" --cascade=foreground --timeout=90s || return 1
   kubectl -n opensandbox-system delete serviceaccount,service,configmap,networkpolicy -l "ail.run=$run" --timeout=90s || return 1

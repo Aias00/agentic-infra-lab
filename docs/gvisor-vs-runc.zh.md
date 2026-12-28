@@ -108,7 +108,7 @@ KIND_CLUSTER=my-lab experiments/runtime/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/runtime/run.sh
 ```
 
-新记录保存在 `.out/runtime-run.*/`。发布前请将 Pod 名替换为别名。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
+新记录保存在 `.out/runtime-run.*/`。发布前请将 Pod 名替换为别名。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。服务端可能在客户端退出后才完成创建请求。即使第一次查询为空，脚本也会在 60 秒内持续检查并清理，最多轮询 90 秒。若查询失败或超时，脚本以非零状态退出，保留其余临时资源供检查。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
 
 若强制终止导致退出清理未执行，先切回同一个 Kind 上下文，将 `run` 设为脚本打印的 `ail.run=` 后面的完整值。只停止本轮客户端，核对归属后再删除工作负载。
 
@@ -119,4 +119,4 @@ kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owne
 kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
 ```
 
-确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。在此之前保留两个临时 OpenSandbox Server。
+停止客户端后，在至少 60 秒内每隔几秒重复上述按归属查询和删除的步骤。确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。在此之前保留两个临时 OpenSandbox Server。
