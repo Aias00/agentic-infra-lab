@@ -56,6 +56,14 @@ python3 -m experiments.runtime.paired
 python3 -m unittest experiments.runtime.test_runtime
 ```
 
+The fixture suite also needs PyYAML, which CI installs in the same workflow. Run both data and fixture tests and check the runner's shell syntax with these commands.
+
+```sh
+python3 -m pip install pyyaml
+python3 -m unittest experiments.runtime.test_runtime experiments.runtime.test_fixture
+bash -n experiments/runtime/run.sh
+```
+
 The original [workload records](../experiments/runtime/records/kind.jsonl) cover 104 distinct Pods. Pod names use aliases and run IDs have been removed. The script checks counts, round indexes, runtime, UID, image identity, output hashes, pool hits, egress, error recovery and expiry. The last column is gVisor minus runc. No first command required a retry. The [idle readings](../experiments/runtime/records/idle.jsonl) were collected separately.
 
 ## How we measured the original samples
@@ -96,4 +104,15 @@ KIND_CLUSTER=my-lab experiments/runtime/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/runtime/run.sh
 ```
 
-The runner creates a temporary client, RBAC, network policies, templates, pools and two servers. It cleans up by the run's `ail.run` label on exit. After a forced interruption, check for remaining resources with the printed label. New `kind.jsonl` and `idle.jsonl` files go under `.out/runtime-run.*/`. Replace Pod names with aliases before publishing.
+New records go under `.out/runtime-run.*/`. Replace Pod names with aliases before publishing. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
+
+If forced termination bypasses the exit handler, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Stop only the matching client and inspect the owner selector before deleting workloads.
+
+```sh
+kubectl -n opensandbox-system delete pod -l "ail.run=${run:?},app=ail-compare"
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" --cascade=foreground --timeout=90s
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+```
+
+Only after the final query succeeds and returns no objects, clean up the remaining fixture selected by `ail.run=$run`. Keep both temporary OpenSandbox servers running until that check passes.

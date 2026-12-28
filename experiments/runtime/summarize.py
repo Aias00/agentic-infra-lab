@@ -18,10 +18,24 @@ def read(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def grouped_rounds(rows, manager, runtime):
+    groups = {mode: [r for r in rows if (r["manager"], r["runtime"], r["mode"]) == (manager, runtime, mode)]
+              for mode in COUNTS}
+    for mode, runs in groups.items():
+        want = 2 if mode == "pair" else 1
+        if (any(type(r.get("index")) is not int for r in runs)
+                or Counter(r["index"] for r in runs) != {i: want for i in range(COUNTS[mode] // want)}):
+            raise ValueError("Unpaired round indexes")
+    return groups
+
+
 def validate(rows):
     expected = {(m, r, phase): n for m in MANAGERS for r in RUNTIMES for phase, n in COUNTS.items()}
     if Counter((r["manager"], r["runtime"], r["mode"]) for r in rows) != expected:
         raise ValueError("Incomplete runtime matrix")
+    for manager in MANAGERS:
+        for runtime in RUNTIMES:
+            grouped_rounds(rows, manager, runtime)
     if not rows[0]["image"] or len({r["image"] for r in rows}) != 1 or len({r["pod"] for r in rows}) != len(rows):
         raise ValueError("Different images or reused Pods")
     hashes = {r["sha256"] for r in rows if r["mode"] == "cold"}
@@ -66,12 +80,7 @@ def idle_cost(rows, manager, runtime):
 
 
 def cell(rows, idle, manager, runtime):
-    groups = {mode: [r for r in rows if (r["manager"], r["runtime"], r["mode"]) == (manager, runtime, mode)]
-              for mode in COUNTS}
-    for mode, runs in groups.items():
-        want = 2 if mode == "pair" else 1
-        if Counter(r["index"] for r in runs) != {i: want for i in range(COUNTS[mode] // want)}:
-            raise ValueError("Unpaired round indexes")
+    groups = grouped_rounds(rows, manager, runtime)
     cold = groups["cold"]
     return {**{metric: median(r[metric] for r in cold) for metric in METRICS},
             "exec_ms": median(t for r in cold for t in r["exec_ms"]),

@@ -8,6 +8,7 @@ from experiments.runtime import summarize
 
 def paired_check(rows, manager, metric):
     """Return the median difference and two-sided fraction at least as extreme."""
+    summarize.validate(rows)
     values = {(r["index"], r["runtime"]): r[metric] for r in rows
               if r["mode"] == "cold" and r["manager"] == manager}
     pairs = [(values[i, "runc"], values[i, "gvisor"]) for i in range(summarize.COUNTS["cold"])]
@@ -28,7 +29,6 @@ if __name__ == "__main__":
     records = Path(__file__).with_name("records")
     for root in (records, records / "kind-20261224"):
         rows = summarize.read(root / "kind.jsonl")
-        summarize.validate(rows)
         for manager in summarize.MANAGERS:
             for metric in ("first_ms", "small_files_ms"):
                 difference, p = paired_check(rows, manager, metric)

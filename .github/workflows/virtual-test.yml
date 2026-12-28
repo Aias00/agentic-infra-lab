@@ -41,6 +41,15 @@ jobs:
           /tmp/demo-venv/bin/pip install --quiet -r apps/demo/requirements-test.txt
           cd apps/demo && /tmp/demo-venv/bin/python -m pytest -q tests
 
+      - name: Test the recorded runtime experiments
+        run: |
+          python3 -m unittest experiments.runtime.test_runtime experiments.runtime.test_fixture
+          python3 experiments/runtime/summarize.py
+          python3 experiments/runtime/summarize.py experiments/runtime/records/kind-20261224
+          python3 -m experiments.runtime.paired
+          bash -n experiments/runtime/run.sh
+          bash experiments/check_cleanup.sh experiments/runtime/run.sh
+
       - name: Run virtual test
         run: make virtual-test VIRTUAL_TEST_ARGS="--report virtual-test-report.txt"
 

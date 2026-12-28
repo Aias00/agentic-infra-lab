@@ -68,6 +68,18 @@ class RuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unpaired"):
             summarize.cell(self.rows, self.idle, "k8s", "runc")
 
+    def test_paired_check_rejects_invalid_cold_rounds(self):
+        for bad_index in (12, 1, None, False):
+            with self.subTest(index=bad_index):
+                rows = [dict(row) for row in self.rows]
+                next(row for row in rows if row["manager"] == "open"
+                     and row["runtime"] == "runc" and row["mode"] == "cold"
+                     and row["index"] == 0)["index"] = bad_index
+                with self.assertRaisesRegex(ValueError, "Unpaired round indexes"):
+                    summarize.validate(rows)
+                with self.assertRaisesRegex(ValueError, "Unpaired round indexes"):
+                    paired.paired_check(rows, "open", "first_ms")
+
     def test_idle_counters_ignore_repeated_timestamps(self):
         stats = summarize.idle_cost(self.idle, "open", "runc")
         self.assertEqual(stats["unique_readings"], 4)

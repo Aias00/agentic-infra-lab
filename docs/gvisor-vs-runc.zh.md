@@ -60,6 +60,14 @@ python3 -m experiments.runtime.paired
 python3 -m unittest experiments.runtime.test_runtime
 ```
 
+配置生成器测试还需要 PyYAML，CI 已在同一工作流中安装该依赖。用下面的命令同时运行数据和配置测试，并检查 runner 的 Shell 语法。
+
+```sh
+python3 -m pip install pyyaml
+python3 -m unittest experiments.runtime.test_runtime experiments.runtime.test_fixture
+bash -n experiments/runtime/run.sh
+```
+
 原始[实验记录](../experiments/runtime/records/kind.jsonl)有 104 个不同的 Pod，已用别名替换 Pod 名称并移除批次标识。脚本检查四组的样本量、轮次、运行时、UID、镜像、输出哈希、预热命中、出站、异常恢复和到期时间。最后一列是 gVisor 减去 runc。四组首条命令均未重试。[空闲记录](../experiments/runtime/records/idle.jsonl)来自单独的采样。
 
 ## 原始样本的测量方法
@@ -100,4 +108,15 @@ KIND_CLUSTER=my-lab experiments/runtime/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/runtime/run.sh
 ```
 
-脚本会创建临时客户端、RBAC、网络策略、沙箱模板、预热池和两个临时 Server。退出时按本轮的 `ail.run` 标签清理。若被强制中断，请按打印的标签检查残留资源。新数据保存在 `.out/runtime-run.*/` 中的 `kind.jsonl` 和 `idle.jsonl`，发布前要把真实 Pod 名替换成别名。
+新记录保存在 `.out/runtime-run.*/`。发布前请将 Pod 名替换为别名。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
+
+若强制终止导致退出清理未执行，先切回同一个 Kind 上下文，将 `run` 设为脚本打印的 `ail.run=` 后面的完整值。只停止本轮客户端，核对归属后再删除工作负载。
+
+```sh
+kubectl -n opensandbox-system delete pod -l "ail.run=${run:?},app=ail-compare"
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" --cascade=foreground --timeout=90s
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+```
+
+确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。在此之前保留两个临时 OpenSandbox Server。
