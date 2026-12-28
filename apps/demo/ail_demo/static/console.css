@@ -121,6 +121,7 @@ figcaption { padding-top: .24rem; font-size: .75rem; color: var(--quiet); overfl
 
 /* -- the timeline ----------------------------------------------------------------------- */
 .tabs { display: flex; gap: .25rem; }
+.jaeger-link { margin-left: auto; text-decoration: none; }
 .tabs button { font-size: .78rem; font-weight: 600; line-height: 1; padding: .3rem .6rem; }
 .source { font-size: .74rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: .1rem 0 .15rem; }
 .source b { font-weight: 700; } .source b.real { color: var(--ok); } .source b.own { color: var(--warn); }

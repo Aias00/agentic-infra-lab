@@ -168,7 +168,7 @@ function show(data) {
   byId("trace-line").hidden = preview || !data.trace || data.state.startsWith("reset");
   byId("trace-id").textContent = data.trace ?? "";
   byId("trace").hidden = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  if (/^[0-9a-f]{32}$/.test(data.trace)) byId("trace").href = "http://127.0.0.1:16686/trace/" + data.trace;
+  if (/^[0-9a-f]{32}$/.test(data.trace)) byId("trace").href = "http://127.0.0.1:16686/jaeger/trace/" + data.trace;
   else byId("trace").removeAttribute("href");
   byId("sandbox-line").hidden = !data.sandbox_id;
   byId("sandbox").textContent = data.sandbox_id ?? "";

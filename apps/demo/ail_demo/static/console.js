@@ -599,6 +599,11 @@ function renderTimeline(job) {
   for (const tab of document.querySelectorAll(".tabs button")) tab.setAttribute("aria-selected", String(tab.dataset.subject === subject));
   const source = $("t-source"), raw = $("t-raw"), rowsNode = $("t-rows"), more = $("t-more");
   let rows = [], total = 0, floor = 0, text = "", real = null, rawText = "";
+  const jaeger = $("jaeger-link");
+  const jaegerTarget = subject === "drill" ? server.drill : job;
+  const canOpenJaeger = Boolean(server.tracing && jaegerTarget?.trace_id && (subject === "job" || subject === "drill"));
+  jaeger.hidden = !canOpenJaeger;
+  if (canOpenJaeger) jaeger.href = `/jaeger/trace/${encodeURIComponent(jaegerTarget.trace_id)}`;
   if (subject === "burst") {
     const run = ui.burst;
     if (!run) text = t("tl.burst.none");

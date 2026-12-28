@@ -172,7 +172,7 @@ def check_tracing(kube: Kube, tracing: str):
     if tracing != "on":
         return "SKIP", "tracing is off (TRACING=on installs Jaeger)"
     with kube.forward("tracing", "svc/jaeger", 16686) as port:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v3/services", timeout=10) as resp:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/jaeger/api/v3/services", timeout=10) as resp:
             services = json.load(resp).get("services") or []
     if "agentgateway" not in services:
         return "FAIL", f"Jaeger has no spans from agentgateway (services: {services})"

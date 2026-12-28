@@ -257,6 +257,7 @@
  "drill.direct.open": "CONNECTED",
  "drill.err.silent": "Not started: no answer from the demo.",
  "tl.title": "Timeline",
+ "tl.jaeger.open": "Open in Jaeger",
  "tab.job": "Job",
  "tab.burst": "Burst",
  "tab.drill": "Drill",

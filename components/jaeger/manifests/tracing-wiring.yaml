@@ -64,6 +64,45 @@ metadata:
   namespace: demo
 data:
   # Where the application reads a trace for the big screen's waterfall (fixed queries only).
-  AIL_JAEGER_URL: http://jaeger.tracing.svc.cluster.local:16686
+  AIL_JAEGER_URL: http://jaeger.tracing.svc.cluster.local:16686/jaeger
   # Where it sends its own spans of a job: OTLP over HTTP; /v1/traces is appended.
   AIL_OTLP_URL: http://jaeger.tracing.svc.cluster.local:4318
+---
+# The presenter can open the Jaeger UI from the same protected lab entry. The UI is
+# configured with the /jaeger base path in components/jaeger/values.yaml.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: jaeger-ui-from-demo
+  namespace: tracing
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: demo
+  to:
+    - group: ""
+      kind: Service
+      name: jaeger
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jaeger-ui
+  namespace: demo
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: inference-gateway
+      namespace: inference
+      sectionName: public
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /jaeger
+      backendRefs:
+        - name: jaeger
+          namespace: tracing
+          port: 16686

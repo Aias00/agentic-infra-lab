@@ -182,6 +182,6 @@ kubectl -n tracing port-forward svc/jaeger 16686:16686
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 ```
 
-Jaeger is available at `http://127.0.0.1:16686` when tracing is deployed. Grafana at `http://127.0.0.1:3000` includes the **Release drill** dashboard after the release install.
+Jaeger is available at `http://127.0.0.1:16686/jaeger/` when tracing is deployed. On the protected lab entry, the Jaeger UI is also available under `/jaeger/`, and the photo timeline offers an **Open in Jaeger** link for its current trace. Grafana at `http://127.0.0.1:3000` includes the **Release drill** dashboard after the release install.
 
 See the [runbook](runbook.md) for rehearsals, access checks and recorded observations.

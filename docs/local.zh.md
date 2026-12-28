@@ -186,6 +186,6 @@ kubectl -n tracing port-forward svc/jaeger 16686:16686
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 ```
 
-部署追踪后，Jaeger 页面位于 `http://127.0.0.1:16686`。Grafana 位于 `http://127.0.0.1:3000`，安装发布演示后包含 **Release drill** 仪表盘。
+部署追踪后，Jaeger 页面位于 `http://127.0.0.1:16686/jaeger/`。受保护的实验入口也会在 `/jaeger/` 提供 Jaeger 页面，照片时间轴会为当前 trace 提供“在 Jaeger 中打开”入口。Grafana 位于 `http://127.0.0.1:3000`，安装发布演示后包含 **Release drill** 仪表盘。
 
 演练、访问检查和实测记录见[运行手册](runbook.md)。

@@ -8,5 +8,5 @@ grafana:
       uid: jaeger
       type: jaeger
       access: proxy
-      url: http://jaeger.tracing.svc.cluster.local:16686
+      url: http://jaeger.tracing.svc.cluster.local:16686/jaeger
       editable: false
