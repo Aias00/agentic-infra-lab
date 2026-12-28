@@ -68,6 +68,8 @@ class Settings:
     mcp_agent_key: str = field(default_factory=lambda: _key("AIL_MCP_KEY_AGENT"), repr=False)
     mcp_operator_key: str = field(default_factory=lambda: _key("AIL_MCP_KEY_OPERATOR"), repr=False)
     sandbox_backend: str = field(default_factory=lambda: os.environ.get("AIL_SANDBOX_BACKEND", "opensandbox"))
+    kueue_queue: str = field(default_factory=lambda: os.environ.get("AIL_KUEUE_QUEUE", ""))
+    kueue_wait_seconds: int = field(default_factory=lambda: int(os.environ.get("AIL_KUEUE_WAIT_SECONDS") or 600))
     sandbox_domain: str = os.environ.get("AIL_OPENSANDBOX_DOMAIN", "opensandbox-server.opensandbox-system.svc.cluster.local")
     sandbox_api_key: str = field(default_factory=lambda: os.environ.get("AIL_OPENSANDBOX_API_KEY", ""), repr=False)
     sandbox_image: str = os.environ.get("AIL_SANDBOX_IMAGE", "docker.io/library/ail-demo:dev")
@@ -120,6 +122,13 @@ class Settings:
             raise ValueError("AIL_MODEL_GATEWAY must be agentgateway or hiroute")
         if self.sandbox_backend not in ("opensandbox", "agent-sandbox"):
             raise ValueError("AIL_SANDBOX_BACKEND must be opensandbox or agent-sandbox")
+        if self.kueue_queue:
+            if self.sandbox_backend != "agent-sandbox":
+                raise ValueError("AIL_KUEUE_QUEUE requires the agent-sandbox backend")
+            if not 1 <= self.kueue_wait_seconds <= 3600:
+                raise ValueError("AIL_KUEUE_WAIT_SECONDS must be between 1 and 3600")
+            # A sandbox allocated ahead of a job would reserve quota while idle.
+            object.__setattr__(self, "warm", False)
 
     @property
     def local_model(self) -> bool:

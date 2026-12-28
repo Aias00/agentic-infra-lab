@@ -408,6 +408,10 @@ local:
 # Looked at, not used by any profile. Recorded so that the comparison in
 # docs/sandbox-options.md names an exact version.
 evaluated:
+  kueue:
+    layer: Optional quota admission for Agent Sandbox Pods, installed separately
+    repo: https://github.com/kubernetes-sigs/kueue
+    version: "v0.21.2"
   agent-sandbox:
     layer: Sandbox Management (not used; the named first fallback if OpenSandbox fails on Kubernetes 1.37, owner decision 2026-11-27)
     repo: https://github.com/kubernetes-sigs/agent-sandbox

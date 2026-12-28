@@ -101,6 +101,33 @@ The consoles use a dedicated service account for Claims in `ail-agent-sandbox`. 
 
 As of 2026-12-16, both consoles watch their new Claim by name from the resource version returned by Kubernetes. If the service account cannot watch Claims (HTTP 403), the adapter falls back to GET with delays from 200 ms to 2 s. The MCP service still needs only GET. A replaced Claim with the same name cannot take over a console's existing sandbox handle.
 
+### Optional Kueue admission
+
+Added on 2026-12-17, this opt-in mode reuses the photo and release workflows with Kubernetes Agent Sandbox. Install [Kueue v0.21.2](https://github.com/kubernetes-sigs/kueue/releases/tag/v0.21.2) separately with the [Plain Pod integration](https://kueue.sigs.k8s.io/docs/tasks/run/plain_pods/) enabled. The existing Agent Sandbox backend and `ail-agent-sandbox` namespace must already be installed.
+
+```sh
+kubectl apply --server-side -f components/agent-sandbox/kueue.yaml
+AIL_KUEUE_QUEUE=ail hack/local/kind-hiroute.sh sandbox agent-sandbox
+```
+
+The supplied ClusterQueue has 1,500m CPU, 1 GiB memory and 2 GiB ephemeral-storage quota. The CPU and memory fit one of the template's 1-CPU, 512-MiB sandboxes with a small RuntimeClass overhead. The storage quota covers requests that GKE can inject into the sandbox Pod. Check the actual Pod requests and RuntimeClass overhead when choosing quota. The LocalQueue is named `ail` in `ail-agent-sandbox`. To use an existing queue, set `AIL_KUEUE_QUEUE` to its name. After admission the Pod still needs a node with sufficient resources.
+
+The switch creates a separate `ail-kueue` template and zero-replica pool. Its Pod template carries the queue label. Each sandbox Pod gets an independent Kueue Workload. Both consoles can list Pods and Workloads to observe admission. The MCP service uses its existing Claim GET grant. Application prewarming is disabled in this mode so idle prepared sandboxes do not consume quota.
+
+The photo page and release timeline report quota waiting separately from sandbox startup. `AIL_KUEUE_WAIT_SECONDS` bounds quota waiting, defaults to 600 seconds and accepts 1–3,600 seconds. An empty value uses the default. After admission, the sandbox has 360 seconds to become ready. Expiry or cancellation cleans up the original Claim. Model and harness switches preserve the queue and wait settings. To disable the mode, explicitly clear the queue:
+
+```sh
+AIL_KUEUE_QUEUE= hack/local/kind-hiroute.sh sandbox agent-sandbox
+```
+
+On 2026-12-17, two concurrent demos shared this queue on a disposable ARM64 Kind v1.34.3 cluster with Agent Sandbox v1.0.12, Kueue v0.21.2 and gVisor. The photo workflow returned a valid 1008 × 672 JPEG. The release workflow waited for quota, then validated the probe mismatch and, after confirmation, restored one ready replica, one ready endpoint and HTTP 200 through the checkout Service. Both sandbox kernels reported gVisor. Agentgateway and MCP ran in the cluster with a local OpenAI-protocol fixture and the stub image backend. Both Claims, Pods and Workloads were cleared.
+
+On GKE amd64, GKE added `ephemeral-storage` requests to the sandbox Pod. Kueue reported `NoMatchingFlavor` until the ClusterQueue covered that resource. With the supplied quotas, the second 1-CPU, 512-MiB Claim was `SchedulingGated` while the first held quota. After deleting the first, the same second Claim reached Ready in 10.305 seconds in this run. Both sandboxd commands succeeded under gVisor as UID 10001. The test Claims, Sandboxes, Pods and Workloads were cleared.
+
+On 2026-12-17 the GKE deployment enabled Kueue for the photo and read-only rollout demos. Both used LocalQueue `ail` and the zero-replica `ail-kueue` pool. Plain Pod admission is scoped to labeled Pods in `ail-agent-sandbox`. GKE retained its 360-second sandbox startup allowance after admission and used a separate 600-second quota wait. In the acceptance run, the photo sandbox returned a valid JPEG with the stub image backend. The release console displayed quota waiting and continued with the same Claim after the photo sandbox released quota. It completed real model diagnosis and reached the confirmation screen.
+
+To reproduce, keep the sandbox pools at zero replicas and use two normal sandbox requests with a quota that fits one. A single photo console's application queue is serial by default, so two photo submissions alone will wait there before reaching Kueue. Concurrent photo and release requests can exercise the shared sandbox quota. Use a stub image backend for a photo check that should avoid image-provider charges.
+
 ## Install the release demo
 
 After the base verification passes, run `hack/local/release-demo.sh deploy`. Refresh the catalog and open `/demos/release/`. The script creates the checkout fixture with the readiness fault on first install and preserves the existing Deployment on reinstall.

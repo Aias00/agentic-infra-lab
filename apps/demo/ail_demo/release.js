@@ -65,6 +65,7 @@ const duration = ms => ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(
 function traceFinding(row) {
   const d = row.detail;
   if (!d) return "";
+  if (d.waiting_for_quota) return t("step.sandbox.queue");
   if (d.probe_port != null) return t("rollout.trace_replicas", {ready: d.ready, desired: d.desired, port: d.probe_port});
   if (d.pods) return t("rollout.trace_pods", {ready: d.pods.filter(pod => pod.ready).length, count: d.pods.length});
   if (d.events) return t("rollout.trace_events", {count: d.events.length});

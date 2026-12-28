@@ -254,7 +254,13 @@ class Console:
                 box = job_sandbox(self.settings)
                 try:
                     with run.stage("allocate") as allocation:
-                        run.sandbox_id = await box.create(owner="release-console")
+                        if self.settings.kueue_queue:
+                            def quota_changed(waiting: bool) -> None:
+                                allocation["detail"] = {"waiting_for_quota": True} if waiting else None
+
+                            run.sandbox_id = await box.create(owner="release-console", on_queue=quota_changed)
+                        else:
+                            run.sandbox_id = await box.create(owner="release-console")
                         allocation["detail"] = {"sandbox_id": run.sandbox_id}
                     await box.put("/work/release-evidence.json", json.dumps(run.evidence).encode())
                     await box.put("/work/validate-release.py", VALIDATE.encode())

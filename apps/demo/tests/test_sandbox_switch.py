@@ -1,19 +1,55 @@
 import asyncio
+import dataclasses
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from starlette.testclient import TestClient
 
-from ail_demo import k8s_mcp, k8s_sandbox, release_console, sandboxes, worker
+from ail_demo import k8s_mcp, k8s_sandbox, pipeline, release_console, sandboxes, worker
 from ail_demo.config import Settings
 from ail_demo.state import State
 
 
-def test_manager_is_explicit_and_shared_by_both_consoles(monkeypatch):
+def test_kueue_is_opt_in_and_disables_prewarming(monkeypatch):
+    monkeypatch.setenv("AIL_KUEUE_QUEUE", "ail")
+    with pytest.raises(ValueError, match="requires the agent-sandbox backend"):
+        Settings(sandbox_backend="opensandbox")
+    settings = Settings(sandbox_backend="agent-sandbox", warm=True)
+    assert settings.kueue_queue == "ail"
+    assert settings.kueue_wait_seconds == 600
+    assert not settings.warm
+    with pytest.raises(ValueError, match="AIL_KUEUE_WAIT_SECONDS"):
+        Settings(sandbox_backend="agent-sandbox", kueue_wait_seconds=0)
+
+
+def test_kueue_queue_wait_is_visible_and_never_replayed(tmp_path):
+    settings = dataclasses.replace(
+        Settings(sandbox_backend="agent-sandbox", kueue_queue="ail"), data_dir=tmp_path
+    )
+    state = State(settings)
+    job = state.submit("edit the photo", None, b"photo")
+    job.status, job.stage = "running", "sandbox"
+
+    async def wait_for_quota(*, on_queue):
+        on_queue(True)
+        sandbox_step = next(step for step in pipeline.steps(job) if step["id"] == "sandbox")
+        assert sandbox_step["text"] == {"k": "step.sandbox.queue"}
+        raise TimeoutError("Kueue did not admit the sandbox")
+
+    box = SimpleNamespace(create=AsyncMock(side_effect=wait_for_quota), put=AsyncMock())
+    runner = worker.Worker(settings, state, None, None)
+    with pytest.raises(TimeoutError, match="Kueue did not admit"):
+        asyncio.run(runner._prepare(job, box, None))
+    box.create.assert_awaited_once()
+    box.put.assert_not_called()
+
+
+def test_manager_is_explicit_and_shared_by_both_consoles(monkeypatch, tmp_path):
     monkeypatch.delenv("AIL_SANDBOX_BACKEND", raising=False)
     assert isinstance(sandboxes.job_sandbox(Settings()), sandboxes.JobSandbox)
     monkeypatch.setenv("AIL_SANDBOX_BACKEND", "agent-sandbox")
-    settings = Settings()
+    settings = dataclasses.replace(Settings(), data_dir=tmp_path)
     assert isinstance(sandboxes.job_sandbox(settings), k8s_sandbox.K8sSandbox)
     assert State(settings).snapshot()["sandbox_backend"] == "agent-sandbox"
     with TestClient(release_console.Console(settings).app()) as client:
@@ -48,7 +84,6 @@ def test_mcp_drill_checks_endpoints_and_trace(monkeypatch):
 
 
 def test_failed_cleanup_does_not_interrupt_slot_release(caplog):
-    from types import SimpleNamespace
     box = SimpleNamespace(destroy=AsyncMock(side_effect=RuntimeError("private details")))
     asyncio.run(worker._release_box(box))
     assert "Sandbox cleanup failed" in caplog.text

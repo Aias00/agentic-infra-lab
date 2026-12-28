@@ -76,6 +76,12 @@ prepare_backend() {
     agent-sandbox) ;;
     *) echo "Expected opensandbox or agent-sandbox" >&2; exit 2 ;;
   esac
+  # Validate before building images or applying any workload changes.
+  AIL_MODEL_GATEWAY=hiroute python3 -B hack/local/kind_hiroute.py sandbox-workload >/dev/null
+  if [ -n "${AIL_KUEUE_QUEUE:-}" ]; then
+    test "$(kubectl get crd workloads.kueue.x-k8s.io -o jsonpath='{.spec.versions[?(@.name=="v1beta2")].served}')" = true
+    kubectl -n ail-agent-sandbox get localqueue.kueue.x-k8s.io "$AIL_KUEUE_QUEUE" -o name
+  fi
   kubectl -n agent-sandbox-system rollout status deployment/agent-sandbox-controller --timeout=30s
   local ip dir="$PWD/.out/kind/grpc" client_image=docker.io/library/ail-demo:agent-sandbox
   ip=$(kubectl -n inference get service inference-gateway -o jsonpath='{.spec.clusterIP}')
@@ -87,7 +93,10 @@ prepare_backend() {
     kubectl create namespace ail-agent-sandbox
   fi
   kubectl apply --server-side -f components/agent-sandbox/access.yaml
-  sed "s/GATEWAY_IP/$ip/g" components/agent-sandbox/workload.yaml | kubectl apply --server-side -f -
+  if [ -n "${AIL_KUEUE_QUEUE:-}" ]; then
+    kubectl apply --server-side -f components/agent-sandbox/kueue-access.yaml
+  fi
+  python3 -B hack/local/kind_hiroute.py sandbox-workload | sed "s/GATEWAY_IP/$ip/g" | kubectl apply --server-side -f -
 }
 build_image() {
   docker build --platform linux/arm64 --build-arg "BASE_IMAGE=${AIL_BASE_IMAGE:-public.ecr.aws/docker/library/python:3.12-slim}" -t "$image" apps/demo
@@ -107,6 +116,17 @@ current_sandbox() {
   local backend
   backend=$(kubectl -n demo get deploy demo-app -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="AIL_SANDBOX_BACKEND")].value}')
   export AIL_SANDBOX_BACKEND=${backend:-opensandbox}
+  current_kueue
+}
+current_kueue() {
+  if [ -z "${AIL_KUEUE_QUEUE+x}" ]; then
+    AIL_KUEUE_QUEUE=$(kubectl -n demo get deploy demo-app -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="AIL_KUEUE_QUEUE")].value}')
+    export AIL_KUEUE_QUEUE
+  fi
+  if [ -z "${AIL_KUEUE_WAIT_SECONDS+x}" ]; then
+    AIL_KUEUE_WAIT_SECONDS=$(kubectl -n demo get deploy demo-app -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="AIL_KUEUE_WAIT_SECONDS")].value}')
+    export AIL_KUEUE_WAIT_SECONDS=${AIL_KUEUE_WAIT_SECONDS:-600}
+  fi
 }
 current_harness() {
   local harness
@@ -141,6 +161,7 @@ case "$action" in
     if [ -n "$(kubectl -n demo get deploy demo-app --ignore-not-found -o name)" ]; then
       if [ -z "${AIL_HARNESS:-}" ]; then current_harness; fi
       if [ -z "${AIL_SANDBOX_BACKEND:-}" ]; then current_sandbox; fi
+      current_kueue
     fi
     check
     secret=$(python3 -B hack/local/kind_hiroute.py secret-name)
@@ -153,6 +174,8 @@ case "$action" in
     case "$action/${2:-}" in
       sandbox/opensandbox|sandbox/agent-sandbox)
         export AIL_SANDBOX_BACKEND=$2
+        current_kueue
+        if [ "$2" = opensandbox ]; then export AIL_KUEUE_QUEUE=; fi
         current_model
         current_harness
         target=switch ;;

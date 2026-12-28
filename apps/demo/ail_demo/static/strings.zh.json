@@ -66,6 +66,7 @@
  "step.sandbox.ready": "提前备好（启动用了 {s} s），照片已放入",
  "step.sandbox.created": "为这个任务新建，照片已放入",
  "step.sandbox.taking": "正在取沙箱并放入照片",
+ "step.sandbox.queue": "正在等待 Kueue 分配沙箱配额",
  "step.normalize.title": "检查照片",
  "step.normalize.text": "工具调用：normalize（解码、去元数据、缩放）",
  "step.normalize.running": "沙箱里正在执行 normalize",

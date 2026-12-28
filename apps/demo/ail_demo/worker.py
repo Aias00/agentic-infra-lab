@@ -291,15 +291,22 @@ class Worker:
                 log.warning("job %s: the prepared sandbox was not usable (%s); creating one", job.id, str(exc)[:120])
                 job.prepared = None
                 await box.destroy()
-        try:
-            job.sandbox_id = await box.create()
-        except Exception as exc:
-            # On a busy node the pod can miss OpenSandbox's 60 s start limit. One more try.
-            log.warning("job %s: sandbox creation failed (%s); trying once more", job.id, str(exc)[:120])
-            job.steps.append({"tool": "application", "kind": "sandbox-retry",
-                              "detail": "the sandbox was slow to start; created again", "attempt": 0})
-            self.state.publish()
-            job.sandbox_id = await box.create()
+        if self.settings.kueue_queue:
+            def quota_changed(waiting: bool) -> None:
+                job.sandbox_waiting_for_quota = waiting
+                self.state.publish()
+
+            job.sandbox_id = await box.create(on_queue=quota_changed)
+        else:
+            try:
+                job.sandbox_id = await box.create()
+            except Exception as exc:
+                # On a busy node the pod can miss OpenSandbox's 60 s start limit. One more try.
+                log.warning("job %s: sandbox creation failed (%s); trying once more", job.id, str(exc)[:120])
+                job.steps.append({"tool": "application", "kind": "sandbox-retry",
+                                  "detail": "the sandbox was slow to start; created again", "attempt": 0})
+                self.state.publish()
+                job.sandbox_id = await box.create()
         await box.put("/work/in.jpg", job.photo)
         await self._connect(job.sandbox_id, job.traceparent)
 

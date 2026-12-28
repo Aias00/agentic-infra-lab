@@ -1,0 +1,22 @@
+# The consoles inspect quota admission. MCP continues to resolve one Claim by name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ail-kueue-observer, namespace: ail-agent-sandbox}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [list]
+- apiGroups: [kueue.x-k8s.io]
+  resources: [workloads]
+  verbs: [list]
+- apiGroups: [extensions.agents.x-k8s.io]
+  resources: [sandboxwarmpools]
+  resourceNames: [ail-kueue]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ail-kueue-observer, namespace: ail-agent-sandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ail-kueue-observer}
+subjects:
+- {kind: ServiceAccount, name: ail-claims, namespace: demo}

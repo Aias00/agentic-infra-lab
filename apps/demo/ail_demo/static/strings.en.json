@@ -66,6 +66,7 @@
  "step.sandbox.ready": "was ready (started ahead in {s} s); photo placed in it",
  "step.sandbox.created": "created for this job; photo placed in it",
  "step.sandbox.taking": "taking a sandbox and placing the photo in it",
+ "step.sandbox.queue": "waiting for sandbox quota in Kueue",
  "step.normalize.title": "Check the photo",
  "step.normalize.text": "tool call: normalize (decode, drop metadata, scale)",
  "step.normalize.running": "running in the sandbox: normalize",

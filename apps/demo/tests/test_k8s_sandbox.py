@@ -214,6 +214,65 @@ def event(obj, kind="MODIFIED"):
     return httpx.Response(200, json={"type": kind, "object": obj})
 
 
+def kueue_pod():
+    return {"metadata": {"uid": "pod-uid", "labels": {"kueue.x-k8s.io/queue-name": "ail"}}}
+
+
+def kueue_workload(*, admitted=False, pod_uid="pod-uid"):
+    return {"metadata": {"ownerReferences": [{"kind": "Pod", "uid": pod_uid}]},
+            "status": {"conditions": [{"type": "QuotaReserved", "status": "True"},
+                                      {"type": "Admitted", "status": "True" if admitted else "False"}]}}
+
+
+def resources(*items):
+    return httpx.Response(200, json={"items": items})
+
+
+def test_kueue_waits_for_its_pod_before_starting_ready_timeout(api_server, monkeypatch):
+    monkeypatch.setattr(k8s.asyncio, "sleep", AsyncMock())
+    calls, replies, _ = api_server
+    replies.extend([httpx.Response(201, json=pending()),
+                    httpx.Response(200, json=pending("11")), resources(),
+                    httpx.Response(200, json=pending("12")), resources(kueue_pod()),
+                    resources(kueue_workload(admitted=True, pod_uid="another-pod"), kueue_workload()),
+                    httpx.Response(503), httpx.ConnectError("transient read failure"),
+                    httpx.Response(200, json=pending("13")), resources(kueue_pod()),
+                    resources(kueue_workload(admitted=True)), event(claim())])
+    budgets, queue_updates = [], []
+    timeout = asyncio.timeout
+
+    def observe_timeout(seconds):
+        budgets.append((seconds, len(calls)))
+        return timeout(seconds)
+
+    monkeypatch.setattr(k8s.asyncio, "timeout", observe_timeout)
+    box = k8s.K8sSandbox(SimpleNamespace(kueue_queue="ail", kueue_wait_seconds=600))
+    assert asyncio.run(box.create(on_queue=queue_updates.append)) == PHOTO
+    assert json.loads(calls[0].content)["spec"]["warmPoolRef"] == {"name": "ail-kueue"}
+    assert [request.method for request in calls].count("POST") == 1
+    assert [request.method for request in calls].count("DELETE") == 0
+    assert queue_updates == [True, False]
+    assert budgets == [(600, 1), (k8s.READY_SECONDS, 11)]
+    assert calls[5].url.params["labelSelector"] == "kueue.x-k8s.io/job-uid=pod-uid"
+    assert calls[4].url.params["labelSelector"] == "agents.x-k8s.io/claim-uid=claim-uid"
+    assert calls[-1].url.params["resourceVersion"] == "13"
+
+
+def test_kueue_queue_expiry_cleans_only_the_existing_claim(api_server, monkeypatch):
+    calls, replies, _ = api_server
+    replies.extend([httpx.Response(201, json=pending()),
+                    httpx.Response(200, json=pending()), resources(kueue_pod()),
+                    resources(kueue_workload()), httpx.Response(200, json=pending()),
+                    httpx.Response(200, json={})])
+    monkeypatch.setattr(k8s.asyncio, "sleep", AsyncMock(side_effect=TimeoutError))
+    box = k8s.K8sSandbox(SimpleNamespace(kueue_queue="ail", kueue_wait_seconds=600))
+    with pytest.raises(TimeoutError, match="Kueue did not admit"):
+        asyncio.run(box.create())
+    assert [request.method for request in calls] == ["POST", "GET", "GET", "GET", "GET", "DELETE"]
+    assert calls[-1].url.path == k8s.CLAIMS + "/" + PHOTO
+    assert json.loads(calls[-1].content) == {"preconditions": {"uid": "claim-uid"}}
+
+
 def test_watch_reuses_client_resumes_and_rotates_token(api_server, monkeypatch):
     monkeypatch.setattr(k8s.asyncio, "sleep", AsyncMock())
     calls, replies, clients = api_server

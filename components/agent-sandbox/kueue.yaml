@@ -1,0 +1,25 @@
+# Optional demonstration quota. Install Kueue separately before applying this file.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata: {name: ail-sandboxes}
+spec: {}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata: {name: ail-sandboxes}
+spec:
+  namespaceSelector:
+    matchLabels: {kubernetes.io/metadata.name: ail-agent-sandbox}
+  resourceGroups:
+  - coveredResources: [cpu, memory, ephemeral-storage]
+    flavors:
+    - name: ail-sandboxes
+      resources:
+      - {name: cpu, nominalQuota: 1500m}
+      - {name: memory, nominalQuota: 1Gi}
+      - {name: ephemeral-storage, nominalQuota: 2Gi}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata: {name: ail, namespace: ail-agent-sandbox}
+spec: {clusterQueue: ail-sandboxes}

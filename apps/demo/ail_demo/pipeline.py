@@ -74,7 +74,7 @@ def steps(job: Job | None) -> list[dict]:
         sandbox["state"], sandbox["ms"] = "failed", job.timings.get("sandbox")
     elif job.stage == "sandbox":
         sandbox["state"], sandbox["since"] = "active", 0
-        sandbox["text"] = m("step.sandbox.taking")
+        sandbox["text"] = m("step.sandbox.queue") if job.sandbox_waiting_for_quota else m("step.sandbox.taking")
 
     def agent_step(target: dict, mine: list[dict], settled: bool, waiting: str) -> None:
         """A tool call of the agent: active from the call until something later shows it came back."""

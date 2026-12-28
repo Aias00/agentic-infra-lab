@@ -140,6 +140,66 @@ class DemoAppSecret(unittest.TestCase):
 
 
 class KindHiRoute(unittest.TestCase):
+    def test_kueue_example_covers_gke_ephemeral_storage_requests(self):
+        docs = yaml.safe_load_all((kind_hiroute.ROOT / "components/agent-sandbox/kueue.yaml").read_text())
+        queue = next(doc for doc in docs if doc["kind"] == "ClusterQueue")
+        resources = queue["spec"]["resourceGroups"][0]
+        self.assertIn("ephemeral-storage", resources["coveredResources"])
+        quotas = {resource["name"]: resource["nominalQuota"]
+                  for resource in resources["flavors"][0]["resources"]}
+        self.assertEqual(quotas["ephemeral-storage"], "2Gi")
+
+    def test_kueue_only_configures_the_two_agent_clients(self):
+        with unittest.mock.patch.dict(os.environ, AIL_SANDBOX_BACKEND="agent-sandbox",
+                                      AIL_KUEUE_QUEUE="ail", AIL_KUEUE_WAIT_SECONDS="900"):
+            for path in ("components/demo/manifests/demo-app.yaml", kind_hiroute.RELEASE):
+                for doc in yaml.safe_load_all(kind_hiroute.render(path, None)):
+                    if doc["kind"] != "Deployment":
+                        continue
+                    name = doc["metadata"]["name"]
+                    env = {entry["name"]: entry for entry in doc["spec"]["template"]["spec"]["containers"][0].get("env", [])}
+                    if name in kind_hiroute.MODEL_CLIENTS:
+                        self.assertEqual(env["AIL_KUEUE_QUEUE"]["value"], "ail")
+                        self.assertEqual(env["AIL_KUEUE_WAIT_SECONDS"]["value"], "900")
+                    else:
+                        self.assertNotIn("AIL_KUEUE_QUEUE", env)
+
+    def test_kueue_pool_is_separate_from_the_existing_pool(self):
+        with unittest.mock.patch.dict(os.environ, AIL_SANDBOX_BACKEND="agent-sandbox", AIL_KUEUE_QUEUE="ail"):
+            docs = list(yaml.safe_load_all(kind_hiroute.sandbox_workload()))
+        self.assertEqual([(d["kind"], d["metadata"]["name"]) for d in docs],
+                         [("SandboxTemplate", "ail"), ("SandboxWarmPool", "ail"),
+                          ("SandboxTemplate", "ail-kueue"), ("SandboxWarmPool", "ail-kueue")])
+        self.assertNotIn("kueue.x-k8s.io/queue-name", docs[0]["spec"]["podTemplate"]["metadata"]["labels"])
+        self.assertEqual(docs[2]["spec"]["podTemplate"]["metadata"]["labels"]["kueue.x-k8s.io/queue-name"], "ail")
+        self.assertEqual(docs[3]["spec"], {"replicas": 0, "sandboxTemplateRef": {"name": "ail-kueue"}})
+        with unittest.mock.patch.dict(os.environ, AIL_KUEUE_QUEUE=""):
+            self.assertEqual(len(list(yaml.safe_load_all(kind_hiroute.sandbox_workload()))), 2)
+
+    def test_kueue_empty_wait_uses_the_default(self):
+        with unittest.mock.patch.dict(os.environ, AIL_SANDBOX_BACKEND="agent-sandbox",
+                                      AIL_KUEUE_QUEUE="ail", AIL_KUEUE_WAIT_SECONDS=""):
+            docs = yaml.safe_load_all(kind_hiroute.render("components/demo/manifests/demo-app.yaml", None))
+            app = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "demo-app")
+        env = {entry["name"]: entry for entry in app["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(env["AIL_KUEUE_WAIT_SECONDS"]["value"], "600")
+
+    def test_kueue_selection_rejects_incompatible_configuration(self):
+        for backend, queue, wait in [("opensandbox", "ail", "600"), ("agent-sandbox", "a/b", "600"),
+                                     ("agent-sandbox", "ail", "0"), ("agent-sandbox", "ail", "3601")]:
+            with self.subTest(backend=backend, queue=queue, wait=wait), unittest.mock.patch.dict(
+                    os.environ, AIL_SANDBOX_BACKEND=backend, AIL_KUEUE_QUEUE=queue, AIL_KUEUE_WAIT_SECONDS=wait):
+                with self.assertRaises(SystemExit):
+                    kind_hiroute.render("components/demo/manifests/demo-app.yaml", None)
+
+    def test_kueue_read_access_excludes_the_mcp_service(self):
+        role, binding = yaml.safe_load_all((kind_hiroute.ROOT / "components/agent-sandbox/kueue-access.yaml").read_text())
+        self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": "ail-claims", "namespace": "demo"}])
+        self.assertEqual(role["rules"][:2], [
+            {"apiGroups": [""], "resources": ["pods"], "verbs": ["list"]},
+            {"apiGroups": ["kueue.x-k8s.io"], "resources": ["workloads"], "verbs": ["list"]},
+        ])
+
     def test_harness_images_preserve_the_model_and_sandbox_selection(self):
         for harness in ("pi", "deepseek"):
             for backend in ("opensandbox", "agent-sandbox"):

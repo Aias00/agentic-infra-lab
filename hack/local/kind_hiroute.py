@@ -4,7 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -62,7 +64,31 @@ CLIENTS = ("opensandbox-mcp", "demo-app", "release-console")
 MODEL_CLIENTS = ("demo-app", "release-console")
 
 
+def kueue_queue(backend: str) -> str:
+    queue = os.environ.get("AIL_KUEUE_QUEUE", "")
+    if queue and (backend != "agent-sandbox" or len(queue) > 63
+                  or not re.fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", queue)):
+        raise SystemExit("AIL_KUEUE_QUEUE requires agent-sandbox and a valid LocalQueue name")
+    wait = os.environ.get("AIL_KUEUE_WAIT_SECONDS") or "600"
+    if not wait.isdecimal() or not 1 <= int(wait) <= 3600:
+        raise SystemExit("AIL_KUEUE_WAIT_SECONDS must be between 1 and 3600")
+    return queue
+
+
+def sandbox_workload() -> str:
+    queue = kueue_queue(os.environ.get("AIL_SANDBOX_BACKEND", "opensandbox"))
+    docs = list(yaml.safe_load_all((ROOT / "components/agent-sandbox/workload.yaml").read_text()))
+    if queue:
+        template, pool = deepcopy(docs)
+        template["metadata"]["name"] = pool["metadata"]["name"] = "ail-kueue"
+        template["spec"]["podTemplate"]["metadata"]["labels"]["kueue.x-k8s.io/queue-name"] = queue
+        pool["spec"]["sandboxTemplateRef"]["name"] = "ail-kueue"
+        docs.extend([template, pool])
+    return yaml.safe_dump_all(docs, sort_keys=False)
+
+
 def configure_sandbox(pod: dict, name: str, backend: str) -> None:
+    queue = kueue_queue(backend)
     container = pod["containers"][0]
     if backend == "agent-sandbox":
         pod["automountServiceAccountToken"] = True
@@ -80,6 +106,11 @@ def configure_sandbox(pod: dict, name: str, backend: str) -> None:
     else:
         raise SystemExit("Unknown AIL_SANDBOX_BACKEND")
     container["env"].append({"name": "AIL_SANDBOX_BACKEND", "value": backend})
+    if name in MODEL_CLIENTS:
+        container["env"].extend([
+            {"name": "AIL_KUEUE_QUEUE", "value": queue},
+            {"name": "AIL_KUEUE_WAIT_SECONDS", "value": os.environ.get("AIL_KUEUE_WAIT_SECONDS") or "600"},
+        ])
 
 
 def configure_model(pod: dict, selected: Route | None) -> None:
@@ -141,6 +172,9 @@ def render(path: str, selected: Route | None, *, keep_checkout: bool = False) ->
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["sandbox-workload"]:
+        print(sandbox_workload(), end="")
+        sys.exit(0)
     selected = route()
     if sys.argv[1:] == ["secret-name"]:
         print(selected.secret if selected else DIRECT_SECRET)

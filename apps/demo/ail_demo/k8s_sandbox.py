@@ -7,6 +7,7 @@ import json
 import re
 import secrets
 import ssl
+from collections.abc import Callable
 from contextlib import nullcontext, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -16,15 +17,18 @@ import httpx
 
 NAMESPACE = "ail-agent-sandbox"
 POOL = "ail"
+KUEUE_POOL = "ail-kueue"
 API = f"/apis/extensions.agents.x-k8s.io/v1beta1/namespaces/{NAMESPACE}"
 CLAIMS = API + "/sandboxclaims"
+PODS = f"/api/v1/namespaces/{NAMESPACE}/pods"
+WORKLOADS = f"/apis/kueue.x-k8s.io/v1beta2/namespaces/{NAMESPACE}/workloads"
 SERVICE_ACCOUNT = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 MANAGED = "ail-demo"
 OWNERS = {"demo-app": "photo", "release-console": "release"}
 NAME = re.compile(r"ail-(photo|release)-[0-9a-f]{24}\Z")
 RETRIES = 8
 TTL_SECONDS = 1800
-READY_SECONDS = 120
+READY_SECONDS = 360
 
 
 def _client() -> httpx.AsyncClient:
@@ -102,6 +106,61 @@ async def _resolve(name: str, *, photo_only: bool = False, uid: str | None = Non
     if not host:
         raise RuntimeError("Sandbox claim is not ready")
     return host
+
+
+async def _admission(client: httpx.AsyncClient, claim_uid: str, queue: str) -> bool | None:
+    """Return the admission state of the Workload belonging to this Claim's current Pod."""
+    pods = await _api("GET", PODS, client=client,
+                      params={"labelSelector": f"agents.x-k8s.io/claim-uid={claim_uid}"})
+    for pod in pods["items"]:
+        metadata = pod["metadata"]
+        if metadata.get("deletionTimestamp"):
+            continue
+        if metadata.get("labels", {}).get("kueue.x-k8s.io/queue-name") != queue:
+            raise RuntimeError("Sandbox Pod does not have the configured Kueue queue")
+        pod_uid = metadata["uid"]
+        workloads = await _api("GET", WORKLOADS, client=client,
+                               params={"labelSelector": f"kueue.x-k8s.io/job-uid={pod_uid}"})
+        for workload in workloads["items"]:
+            wl_metadata = workload["metadata"]
+            if wl_metadata.get("deletionTimestamp") or not any(
+                ref.get("kind") == "Pod" and ref.get("uid") == pod_uid
+                for ref in wl_metadata.get("ownerReferences", [])
+            ):
+                continue
+            return any(c["type"] == "Admitted" and c["status"] == "True"
+                       for c in workload.get("status", {}).get("conditions", []))
+    return None
+
+
+async def _wait_admitted(client: httpx.AsyncClient, name: str, uid: str, queue: str,
+                         wait_seconds: int, on_queue: Callable[[bool], None] | None) -> dict:
+    queued = False
+    delay = 0.2
+    try:
+        async with asyncio.timeout(wait_seconds):
+            while True:
+                try:
+                    claim = await _api("GET", f"{CLAIMS}/{name}", client=client)
+                    _address(claim, name, uid)  # Confirm the Claim still exists and is ours.
+                    admission = await _admission(client, uid, queue)
+                except _APIError as exc:
+                    if exc.status not in (429, 500, 502, 503, 504):
+                        raise
+                except httpx.TransportError:
+                    pass
+                else:
+                    waiting = admission is False
+                    if waiting != queued:
+                        queued = waiting
+                        if on_queue is not None:
+                            on_queue(queued)
+                    if admission is True:
+                        return claim
+                await asyncio.sleep(delay)
+                delay = min(2, delay * 2)
+    except TimeoutError as exc:
+        raise TimeoutError(f"Kueue did not admit the sandbox within {wait_seconds} seconds") from exc
 
 
 async def _wait_ready(client: httpx.AsyncClient, name: str, uid: str, claim: dict) -> None:
@@ -210,8 +269,9 @@ async def sweep(settings) -> int:
 
 
 async def health(settings) -> str:
-    pool = await _api("GET", API + "/sandboxwarmpools/" + POOL)
-    if pool.get("metadata", {}).get("name") != POOL:
+    name = KUEUE_POOL if getattr(settings, "kueue_queue", "") else POOL
+    pool = await _api("GET", API + "/sandboxwarmpools/" + name)
+    if pool.get("metadata", {}).get("name") != name:
         raise RuntimeError("Agent Sandbox pool is unavailable")
     return "Kubernetes Agent Sandbox pool answers"
 
@@ -237,17 +297,20 @@ class K8sSandbox:
             raise RuntimeError("Sandbox has not been created")
         return self._id
 
-    async def create(self, *, owner: str = "demo-app") -> str:
+    async def create(self, *, owner: str = "demo-app", on_queue: Callable[[bool], None] | None = None) -> str:
         if self._id is not None:
             raise RuntimeError("Sandbox has already been created")
         if owner not in OWNERS:
             raise ValueError("Unsupported sandbox owner")
         self._id = "ail-" + OWNERS[owner] + "-" + secrets.token_hex(12)
-        deadline = datetime.now(UTC) + timedelta(seconds=TTL_SECONDS)
+        queue = getattr(self.settings, "kueue_queue", "")
+        wait_seconds = self.settings.kueue_wait_seconds if queue else 0
+        pool = KUEUE_POOL if queue else POOL
+        deadline = datetime.now(UTC) + timedelta(seconds=TTL_SECONDS + wait_seconds)
         claim = {"apiVersion": "extensions.agents.x-k8s.io/v1beta1", "kind": "SandboxClaim",
                  "metadata": {"name": self.id, "labels": {"ail.owner": owner,
                               "app.kubernetes.io/managed-by": MANAGED}},
-                 "spec": {"warmPoolRef": {"name": POOL}, "lifecycle": {
+                 "spec": {"warmPoolRef": {"name": pool}, "lifecycle": {
                      "shutdownTime": deadline.strftime("%Y-%m-%dT%H:%M:%SZ"), "shutdownPolicy": "Delete"}}}
         try:
             async with _client() as client:
@@ -261,6 +324,8 @@ class K8sSandbox:
                 self._uid = created["metadata"]["uid"]
                 if not self._uid:
                     raise RuntimeError("Sandbox claim has no UID")
+                if queue:
+                    created = await _wait_admitted(client, self.id, self._uid, queue, wait_seconds, on_queue)
                 async with asyncio.timeout(READY_SECONDS):
                     await _wait_ready(client, self.id, self._uid, created)
             return self.id

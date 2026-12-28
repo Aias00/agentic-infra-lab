@@ -105,6 +105,33 @@ hack/local/kind-hiroute.sh sandbox opensandbox
 
 2026-12-16 起，两个控制台都从 Kubernetes 创建响应的资源版本开始按名称监听 Claim。如果服务账号没有监听权限（HTTP 403），适配器会改用 GET 轮询，间隔从 200 毫秒逐步增加到 2 秒。MCP 服务仍只需要 GET 权限。即使同名 Claim 被重新创建，控制台也不会用原来的沙箱句柄操作新资源。
 
+### 可选的 Kueue 准入
+
+2026-12-17 增加的可选模式沿用照片和发布流程，沙箱后端使用 Kubernetes Agent Sandbox。先单独安装 [Kueue v0.21.2](https://github.com/kubernetes-sigs/kueue/releases/tag/v0.21.2)，启用 [Plain Pod 集成](https://kueue.sigs.k8s.io/docs/tasks/run/plain_pods/)。现有 Agent Sandbox 后端和 `ail-agent-sandbox` 命名空间需已就绪。
+
+```sh
+kubectl apply --server-side -f components/agent-sandbox/kueue.yaml
+AIL_KUEUE_QUEUE=ail hack/local/kind-hiroute.sh sandbox agent-sandbox
+```
+
+示例 ClusterQueue 配额为 1,500m CPU、1 GiB 内存和 2 GiB 临时存储。CPU 和内存可容纳模板中一个 1 核、512 MiB 的沙箱及少量 RuntimeClass 开销。临时存储配额覆盖 GKE 可能为沙箱 Pod 注入的请求。设置配额时核对 Pod 的实际请求和 RuntimeClass 开销。LocalQueue 名为 `ail`，位于 `ail-agent-sandbox`。若使用已有队列，将 `AIL_KUEUE_QUEUE` 设为其名称。通过准入后，Pod 仍需节点有足够资源才能运行。
+
+切换会创建独立的 `ail-kueue` 模板和零副本池，在 Pod 模板上添加队列标签。每个沙箱 Pod 对应一个独立的 Kueue Workload。两个控制台可列举 Pod 和 Workload 来观察准入，MCP 服务保留原有的 Claim GET 权限。此模式自动关闭应用预热，避免空闲的预备沙箱占用配额。
+
+照片页面和发布排障时间线分别显示等待配额和启动沙箱。`AIL_KUEUE_WAIT_SECONDS` 限制配额等待时间，默认为 600 秒，允许 1–3,600 秒，空值使用默认值。通过准入后，沙箱有 360 秒完成启动。等待到期或取消时回收原 Claim。切换模型或 Harness 时保留队列和等待配置。显式清空队列即可关闭此模式：
+
+```sh
+AIL_KUEUE_QUEUE= hack/local/kind-hiroute.sh sandbox agent-sandbox
+```
+
+2026-12-17，在临时 ARM64 Kind v1.34.3 集群上用 Agent Sandbox v1.0.12、Kueue v0.21.2 和 gVisor 并发跑通两个演示，共用示例队列。照片流程返回有效的 1008 × 672 JPEG。发布流程等待配额后校验了探针端口错误，经确认后恢复为 1 个就绪副本、1 个就绪端点，checkout Service 返回 HTTP 200。两个沙箱都报告 gVisor 内核。Agentgateway 和 MCP 在集群内运行，语言模型使用本地 OpenAI 协议桩，图像后端使用占位实现。Claim、Pod 和 Workload 均已清理。
+
+在 GKE amd64 上，GKE 为沙箱 Pod 注入了 `ephemeral-storage` 请求。ClusterQueue 缺少这项资源时，Kueue 报 `NoMatchingFlavor`。补齐示例配额后，第一个任务占用配额期间，第二个请求 1 核、512 MiB 的 Claim 对应 Pod 为 `SchedulingGated`。删除第一个 Claim 后，原第二个 Claim 在本轮用 10.305 秒达到 Ready。两个沙箱都以 UID 10001 在 gVisor 中成功执行 sandboxd 命令。测试创建的 Claim、Sandbox、Pod 和 Workload 均已清理。
+
+2026-12-17，GKE 集群上的照片演示和只读发布排障启用了 Kueue，两者共用 LocalQueue `ail` 与零副本 `ail-kueue` 池。Plain Pod 准入仅匹配 `ail-agent-sandbox` 中带队列标签的 Pod。GKE 准入后沿用原有 360 秒启动时限，配额等待单独计 600 秒。验收时照片沙箱用占位图像后端生成有效 JPEG。发布控制台显示等待配额，照片沙箱释放配额后，原发布 Claim 继续执行，经真实模型诊断后进入待确认。
+
+复测时把沙箱池保持在零副本，用只能容纳一个沙箱的配额提交两个常规请求。照片控制台默认串行处理应用队列，单独提交两张照片会先在应用侧等待。可以同时发起照片任务和发布诊断，验证共享沙箱配额。照片检查如需避免图像服务计费，使用占位后端。
+
 ## 安装发布演示
 
 基础环境通过检查后，执行 `hack/local/release-demo.sh deploy`。刷新目录，打开 `/demos/release/`。脚本首次运行时创建带就绪故障的 checkout 工作负载，重复安装时保留已有 Deployment。

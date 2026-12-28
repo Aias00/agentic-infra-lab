@@ -39,6 +39,7 @@ class Job:
     trace_id: str = field(default_factory=lambda: secrets.token_hex(16))
     span_id: str = field(default_factory=lambda: secrets.token_hex(8))
     sandbox_id: str | None = None
+    sandbox_waiting_for_quota: bool = False
     normalized: bool = False
     edited: bool = False
     finished_by: str | None = None    # "agent", or "application" when the agent skipped the last step
@@ -99,6 +100,7 @@ class Job:
             "ended_ns": self.ended_ns, "spans": self.spans,
             "trace_id": self.trace_id, "span_id": self.span_id,
             "sandbox_id": self.sandbox_id,
+            "sandbox_waiting_for_quota": self.sandbox_waiting_for_quota,
             "normalized": self.normalized, "edited": self.edited,
             "finished_by": self.finished_by, "prompt": self.prompt,
             "backend": self.backend, "backend_real": self.backend_real,
