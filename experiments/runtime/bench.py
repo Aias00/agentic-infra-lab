@@ -20,6 +20,7 @@ import process_pb2 as pb  # generated locally from the pinned sandboxd proto
 from opensandbox import Sandbox
 from opensandbox.config import ConnectionConfig
 from PIL import Image
+from track_creates import creating
 
 if not __debug__:
     raise RuntimeError("Run with assertions enabled")
@@ -112,13 +113,14 @@ class Trial:
     async def provision(self):
         start = CLOCK()
         if self.manager == "open":
-            self.osb = await Sandbox.create(
-                IMAGE, entrypoint=["sleep", "2100"], metadata={"ail.owner": RUN},
-                timeout=timedelta(seconds=self.ttl), ready_timeout=timedelta(seconds=60),
-                resource={"cpu": "1", "memory": "512Mi"}, env=ENV,
-                connection_config=ConnectionConfig(
-                    domain=self.domain,
-                    api_key=os.environ["AIL_OPENSANDBOX_API_KEY"], use_server_proxy=True))
+            with creating() as metadata:
+                self.osb = await Sandbox.create(
+                    IMAGE, entrypoint=["sleep", "2100"], metadata=metadata,
+                    timeout=timedelta(seconds=self.ttl), ready_timeout=timedelta(seconds=60),
+                    resource={"cpu": "1", "memory": "512Mi"}, env=ENV,
+                    connection_config=ConnectionConfig(
+                        domain=self.domain,
+                        api_key=os.environ["AIL_OPENSANDBOX_API_KEY"], use_server_proxy=True))
             self.pod = "/api/v1/namespaces/opensandbox/pods/" + self.osb.id + "-0"
         else:
             deadline = datetime.now(timezone.utc) + timedelta(seconds=self.ttl)
