@@ -32,8 +32,23 @@ existing=$(kubectl get --ignore-not-found -f "$out/fixture.yaml" -o name)
 
 remove_fixture() {
   # Keep isolation in place until the last claimed or pooled Pod is gone.
-  local ext=extensions.agents.x-k8s.io
-  kubectl -n opensandbox-system delete pod,serviceaccount -l "ail.run=$run" --timeout=90s || return 1
+  local ext=extensions.agents.x-k8s.io remaining
+  local owner="ail.owner=$run"
+  # Stop the client before sweeping work it may have created just before interruption.
+  kubectl -n opensandbox-system delete pod -l "ail.run=$run,app=ail-compare" --timeout=90s || return 1
+  kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "$owner" \
+    --cascade=foreground --timeout=90s || return 1
+  for _ in {1..90}; do
+    remaining=$(kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods \
+      -l "$owner" -o name) || return 1
+    [ -z "$remaining" ] && break
+    sleep 1
+  done
+  if [ -n "$remaining" ]; then
+    echo "OpenSandbox resources still present for ail.owner=$run: $remaining" >&2
+    return 1
+  fi
+  kubectl -n opensandbox-system delete serviceaccount -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n opensandbox delete role,rolebinding -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n ail-compare delete "sandboxclaims.$ext,sandboxwarmpools.$ext" -l "ail.run=$run" --timeout=90s || return 1
   kubectl -n ail-compare delete "sandboxtemplates.$ext,role,rolebinding" -l "ail.run=$run" --timeout=90s || return 1
@@ -51,7 +66,7 @@ remove_fixture() {
 cleanup() {
   local status=$?
   if ! remove_fixture; then
-    echo "Cleanup incomplete. Check resources labelled ail.run=$run" >&2
+    echo "Cleanup incomplete. Check fixture label ail.run=$run and OpenSandbox owner ail.owner=$run" >&2
     status=1
   fi
   rm -f "$KUBECONFIG"

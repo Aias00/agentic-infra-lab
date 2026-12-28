@@ -1,0 +1,48 @@
+--- a/experiments/sandbox/run.sh
++++ b/experiments/sandbox/run.sh
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env bash
+-# Existing ARM64 Kind lab only. Never fall back to the current kubectl context.
++# Existing AMD64 Kind lab only. Never fall back to the current kubectl context.
+ set -euo pipefail
+ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+ umask 077
+@@ -24,7 +24,7 @@
+ existing=$(kubectl -n ail-compare get pods,networkpolicies,sandboxclaims.extensions.agents.x-k8s.io -o name)
+ [ -z "$existing" ] || { echo "Use an empty ail-compare namespace" >&2; exit 1; }
+ workers=$(kubectl get nodes -l agentic-infra-lab/gvisor=true -o jsonpath='{.items[*].status.nodeInfo.architecture}')
+-[ "$workers" = arm64 ] || { echo "Expected one ARM64 gVisor worker" >&2; exit 1; }
++[ "$workers" = amd64 ] || { echo "Expected one AMD64 gVisor worker" >&2; exit 1; }
+ ip=$(kubectl -n inference get svc inference-gateway -o jsonpath='{.spec.clusterIP}')
+ python3 "$dir/prepare.py" "$out" "$ip" "$run"
+ existing=$(kubectl get --ignore-not-found -f "$out/fixture.yaml" -o name)
+--- a/experiments/sandbox/prepare.py
++++ b/experiments/sandbox/prepare.py
+@@ -1,4 +1,4 @@
+-"""Render the temporary fixture and prepare its Linux ARM64 client on the host."""
++"""Render the temporary fixture and prepare its Linux AMD64 client on the host."""
+ import hashlib
+ import ipaddress
+ from pathlib import Path
+@@ -37,7 +37,7 @@
+         requirements.append(f"{name}=={release} --hash=sha256:{digest}")
+     (out / "requirements.txt").write_text("\n".join(requirements) + "\n")
+     subprocess.run([sys.executable, "-m", "pip", "download", "--disable-pip-version-check", "-q",
+-                    "--no-deps", "--only-binary=:all:", "--platform", "manylinux2014_aarch64",
++                    "--no-deps", "--only-binary=:all:", "--platform", "manylinux2014_x86_64",
+                     "--abi", "cp312", "--abi", "abi3", "--python-version", "312", "--require-hashes",
+                     "-r", "requirements.txt"], cwd=out, check=True)
+ 
+--- a/versions.yaml
++++ b/versions.yaml
+@@ -416,8 +416,8 @@
+     comparison:
+       process_proto_sha256: 1d27cde050a024d250456abb8d71857a1f6debfa5f6667fb7fcf1a91678cd680
+       wheels:
+-        grpcio-1.83.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl: 6fb8a1dd0c6f0f931e69e9d0dc6d1c406ed2a44fa963414eafba07b7fb685d16
+-        protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl: e11e1f0180583a2af89db6a2ecd9e8dc40aa6d2988ca175bfd0e6d12ea72d74e
++        grpcio-1.83.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl: aeb339838db07600481ef869507279b75326c75eac6d10f7afa62a0da1d2bcdd
++        protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl: 89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2
+   agent-substrate-upstream:
+     layer: Sandbox Management and egress control (not used; the runner-up variant V2a of docs/observability-options.md)
+     repo: https://github.com/agent-substrate/substrate

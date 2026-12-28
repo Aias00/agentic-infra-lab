@@ -35,6 +35,14 @@ jobs:
       - name: Check the Local option's scripts
         run: ./hack/local/selfcheck.sh
 
+      - name: Check sandbox comparison records and runner
+        run: |
+          python3 experiments/sandbox/summarize.py
+          python3 experiments/sandbox/summarize.py experiments/sandbox/records/amd64-20261224
+          python3 -m unittest experiments.sandbox.test_summarize
+          bash -n experiments/sandbox/run.sh
+          bash experiments/check_cleanup.sh experiments/sandbox/run.sh
+
       - name: Test the demo application
         run: |
           python3 -m venv /tmp/demo-venv

@@ -37,6 +37,18 @@ On 2026-12-24 we ran the comparison in a dedicated Kind v0.31.0 cluster on a sha
 
 In a temporary copy of `af340bc2`, we changed only the architecture check in `run.sh`, the wheel platform in `prepare.py` and the filenames and SHA-256 hashes of the two x86_64 wheels in `versions.yaml`. The workload, fixture, sample counts and summary assertions were unchanged.
 
+The exact [AMD64 patch](../experiments/sandbox/records/amd64-20261224/amd64.patch) and [input checksums](../experiments/sandbox/records/amd64-20261224/inputs.sha256) are retained with the dataset. Applying the patch to `af340bc2c93c21e66494c6c588d647bf5a654264` reproduces all seven recorded input checksums. The pinned files are `grpcio-1.83.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` and `protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl`. Their hashes appear in the patch and the [hashed requirements](../experiments/sandbox/records/amd64-20261224/amd64-requirements.txt).
+
+To inspect the exact historical configuration, create a separate checkout from the repository root and verify its inputs. These commands do not run the experiment.
+
+```sh
+git worktree add --detach .out/sandbox-amd64 af340bc2c93c21e66494c6c588d647bf5a654264
+git -C .out/sandbox-amd64 apply "$PWD/experiments/sandbox/records/amd64-20261224/amd64.patch"
+(cd .out/sandbox-amd64 && sha256sum -c ../../experiments/sandbox/records/amd64-20261224/inputs.sha256)
+```
+
+The patch describes the measured baseline. Current runner cleanup and offline validation include later review fixes. Use the current summary script to recheck the recorded data.
+
 The first smoke test failed because the worker lacked gVisor's `gvisor_sentry`. After installing the matching `gvisor-bin/` files, we ran the full script from the start. It exited with code 0. After two unscored smoke tests, 60 distinct Pods covered cold starts, warm acquisition, paired requests, egress, command failure recovery and expiry. All 24 cold-run JPEGs had the same SHA-256, all eight warm Claims hit the pool and the runner collected six idle snapshots. No test resources remained after cleanup.
 
 The AMD64 cold first-command ranges overlapped (3.75–5.85 s and 3.29–5.27 s). The following medians in milliseconds use the same definitions as the ARM64 table.
@@ -50,11 +62,13 @@ The AMD64 cold first-command ranges overlapped (3.75–5.85 s and 3.29–5.27 s)
 
 ## Review offline
 
-From the repository root, use Python 3.11+ with the standard library. The script checks counts, image identity, output hashes, warm pool hits, egress and failure recovery, then prints medians and ranges.
+From the repository root, use Python 3.11+ with the standard library. The script checks counts, image identity, 64-character hexadecimal SHA-256 digests, warm pool hits, egress, failure recovery and the expiry window, then prints medians and ranges. A TTL sample must be finite, at least 59 seconds and less than 195 seconds. The lower bound allows second-rounded Claim deadlines. The upper bound covers the runner's 85-second first-command timeout followed by its 110-second disappearance wait.
 
 ```sh
 python3 experiments/sandbox/summarize.py
 python3 experiments/sandbox/summarize.py experiments/sandbox/records/amd64-20261224
+python3 -m unittest experiments.sandbox.test_summarize
+bash -n experiments/sandbox/run.sh
 ```
 
 The first command reads the ARM64 records under `experiments/sandbox/records/`. The second reads the separate AMD64 directory. Each dataset has 60 sanitized rows in `samples.jsonl` with aliases for Pod names and six readings in `idle.jsonl`. The AMD64 directory also includes the unscored `smoke.jsonl`.
@@ -77,4 +91,15 @@ KIND_CLUSTER=my-lab experiments/sandbox/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/sandbox/run.sh
 ```
 
-Results go to `.out/sandbox-run.*`. The exit handler removes the run's fixture and keeps the namespaces, controllers and CRDs. After a forced termination, check for remaining resources using the printed `ail.run` label.
+Results go to `.out/sandbox-run.*`. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
+
+If forced termination bypasses the exit handler, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Stop only the matching client and inspect the owner selector before deleting workloads.
+
+```sh
+kubectl -n opensandbox-system delete pod -l "ail.run=${run:?},app=ail-compare"
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" --cascade=foreground --timeout=90s
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+```
+
+Only after the final query succeeds and returns no objects, clean up the remaining fixture selected by `ail.run=$run`.

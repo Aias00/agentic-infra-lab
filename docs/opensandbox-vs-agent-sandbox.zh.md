@@ -41,6 +41,18 @@ Apple M4 Pro、Colima 6 核 / 12 GiB、Kind 集群（Kubernetes v1.34.3）。同
 
 以提交 `af340bc2` 为基准，临时副本只改了 `run.sh` 的架构检查、`prepare.py` 的 wheel 目标平台和 `versions.yaml` 中两个 x86_64 wheel 的文件名与 SHA-256。工作负载、资源清单、采样次数和汇总断言均保持不变。
 
+本轮使用的 [AMD64 补丁](../experiments/sandbox/records/amd64-20261224/amd64.patch)和[输入校验清单](../experiments/sandbox/records/amd64-20261224/inputs.sha256)已随数据归档。将补丁应用到 `af340bc2c93c21e66494c6c588d647bf5a654264` 后，七个输入文件的摘要全部与实跑清单一致。固定依赖文件为 `grpcio-1.83.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` 和 `protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl`。补丁和[含哈希的依赖清单](../experiments/sandbox/records/amd64-20261224/amd64-requirements.txt)记录了对应摘要。
+
+在仓库根目录创建独立检出并校验输入，即可查看当时的完整配置。以下命令不会运行实验。
+
+```sh
+git worktree add --detach .out/sandbox-amd64 af340bc2c93c21e66494c6c588d647bf5a654264
+git -C .out/sandbox-amd64 apply "$PWD/experiments/sandbox/records/amd64-20261224/amd64.patch"
+(cd .out/sandbox-amd64 && sha256sum -c ../../experiments/sandbox/records/amd64-20261224/inputs.sha256)
+```
+
+补丁还原实测基线。当前脚本的清理和离线校验已包含后续评审修复。复核归档数据时使用当前汇总脚本。
+
 首次冒烟测试因工作节点缺少 gVisor 的 `gvisor_sentry` 而失败。补齐同版本的 `gvisor-bin/` 文件后，从头执行完整脚本，退出码为 0。两条冒烟记录不计分。60 个不同的 Pod 完成了冷启动、预热、双并发、出站、命令失败恢复和到期回收测试。24 张冷启动输出图片的 SHA-256 一致，8 次预热 Claim 全部命中，另采集了 6 次空闲快照。清理后没有遗留本轮的临时资源。
 
 AMD64 上的冷启动首次命令耗时区间也有重叠，分别为 3.75–5.85 秒和 3.29–5.27 秒。下表列出中位数，单位为毫秒，指标定义与 ARM64 表相同。
@@ -54,11 +66,13 @@ AMD64 上的冷启动首次命令耗时区间也有重叠，分别为 3.75–5.8
 
 ## 离线复核
 
-在仓库根目录运行以下命令。只需 Python 3.11+ 标准库。脚本检查样本数、镜像、图片哈希、预热命中、出站和失败恢复结果，打印中位数和范围。
+在仓库根目录运行以下命令。只需 Python 3.11+ 标准库。脚本检查样本数、镜像、由 64 个十六进制字符组成的图片 SHA-256 摘要、预热命中、出站、失败恢复和到期时间，打印中位数和范围。TTL 样本必须是有限数值，耗时至少 59 秒且小于 195 秒。下界允许 Claim 到期时间按秒取整，上界覆盖首次命令最多 85 秒及之后等待 Pod 消失最多 110 秒。
 
 ```sh
 python3 experiments/sandbox/summarize.py
 python3 experiments/sandbox/summarize.py experiments/sandbox/records/amd64-20261224
+python3 -m unittest experiments.sandbox.test_summarize
+bash -n experiments/sandbox/run.sh
 ```
 
 第一条命令读取 `experiments/sandbox/records/` 下的 ARM64 记录，第二条读取独立的 AMD64 子目录。每组的 `samples.jsonl` 含 60 条脱敏记录，以别名替换 Pod 名称。`idle.jsonl` 含 6 次空闲采样。AMD64 的 `smoke.jsonl` 单独保留。
@@ -81,4 +95,15 @@ KIND_CLUSTER=my-lab experiments/sandbox/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/sandbox/run.sh
 ```
 
-输出写入 `.out/sandbox-run.*`。退出时脚本清理本次实验的临时资源，保留命名空间、控制器和 CRD。若进程被强制终止，请按脚本打印的 `ail.run` 标签检查残留资源。
+输出写入 `.out/sandbox-run.*`。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
+
+若强制终止导致退出清理未执行，先切回同一个 Kind 上下文，将 `run` 设为脚本打印的 `ail.run=` 后面的完整值。只停止本轮客户端，核对归属后再删除工作负载。
+
+```sh
+kubectl -n opensandbox-system delete pod -l "ail.run=${run:?},app=ail-compare"
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owner=${run:?}" --cascade=foreground --timeout=90s
+kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
+```
+
+确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。
