@@ -9,7 +9,7 @@ What keeps a job short (apps/demo/README.md, "How fast a job is"):
   - the job's sandbox and its harness runtime are started ahead, one of each per job
     slot (`Prepared`). Each still serves exactly one job and is then deleted;
   - the image tool answers at once and the edit runs while the agent makes its next
-    call; the last sandbox step waits for the edited picture;
+    call; Pi waits in the application before dispatching the last sandbox step;
   - the picture is collected and shown as soon as the last step has written it, while
     the agent is still writing its closing word.
 """
@@ -26,6 +26,7 @@ from . import agent, gateway, telemetry
 from .config import Settings
 from .imaging import KEEP_PEOPLE, ImageBackend
 from .model_usage import ModelProxy
+from .pi_runtime import PiRuntime
 from .state import Job, State
 
 if TYPE_CHECKING:   # imported where it is used, so this module loads without the OpenSandbox SDK
@@ -324,8 +325,16 @@ class Worker:
                 except asyncio.TimeoutError:
                     await runtime.close()
                     raise TimeoutError(f"the agent's runtime did not start in {self.settings.agent_timeout_seconds:.0f} s")
+            if isinstance(runtime, PiRuntime):
+                runtime.before_finish = self._wait_for_edit
             running = asyncio.create_task(runtime.run(job.instruction, job.sandbox_id, job.id, on_step, on_model=on_model))
-            done, _ = await asyncio.wait({running}, timeout=self.settings.agent_timeout_seconds)
+            try:
+                done, _ = await asyncio.wait({running}, timeout=self.settings.agent_timeout_seconds)
+            finally:
+                # Closing the Pi process alone cannot interrupt a local wait for the image.
+                if isinstance(runtime, PiRuntime) and not running.done():
+                    running.cancel()
+                    await asyncio.gather(running, return_exceptions=True)
             if not done:
                 # Cancelling the task would leave the thread and the runtime alive, still
                 # calling tools while the next job runs. Close the runtime, which ends its
@@ -334,7 +343,7 @@ class Worker:
                 await asyncio.wait({running}, timeout=30)
                 if not running.done():
                     log.error("job %s: the harness thread did not end after its runtime was closed", job.id)
-                else:
+                elif not running.cancelled():
                     running.exception()   # retrieved, so it is not reported as never read
                 raise TimeoutError(f"the agent did not finish in {self.settings.agent_timeout_seconds:.0f} s")
             running.result()
@@ -342,12 +351,28 @@ class Worker:
                 await runtime.close()
                 runtime = None
                 self._extra.pop(job.id, None)
+        await self._check_edit(job)
+        return runtime
+
+    async def _wait_for_edit(self, job_id: str, sandbox_id: str) -> None:
+        job = self.state.jobs.get(job_id)
+        if job is None or job.sandbox_id != sandbox_id:
+            raise RuntimeError("Edit belongs to another job")
+        if job.edit_task is None:
+            return  # Let the sandbox report an out-of-order finish as before.
+        started = time.monotonic()
+        await self._check_edit(job)
+        job.timings["wait"] = job.timings.get("wait", 0) + int((time.monotonic() - started) * 1000)
+
+    @staticmethod
+    async def _check_edit(job: Job) -> None:
         if job.edit_task is None:
             raise RuntimeError("the agent finished without calling the image tool")
-        await asyncio.wait({job.edit_task})
+        # Cancelling a waiter must leave cancellation of the edit to run_job.
+        if not job.edit_task.done():
+            await asyncio.wait({job.edit_task})
         if not job.edited:
             raise RuntimeError(f"the image step failed: {job.edit_error or 'no picture'}")
-        return runtime
 
     def _record(self, job: Job, step: dict) -> None:
         if step.get("returned"):
@@ -442,8 +467,8 @@ class Worker:
         theme = self.settings.theme(job.theme or "")
         added = " ".join(part for part in (theme.detail if theme else "", KEEP_PEOPLE) if part)
         job.prompt_added = added if self.backend.mode == "edit" and self.backend.real else None
-        # The edit runs on while the agent makes its next call. The last sandbox step
-        # (finish) waits for the edited picture, so the order of the three steps holds.
+        # The edit runs while the agent decides its next call. Pi waits before the
+        # finish RPC. Other harnesses still rely on the sandbox's bounded wait.
         job.edit_at, job.edit_started_ns = int((time.monotonic() - job.started) * 1000), telemetry.now_ns()
         job.raced = getattr(getattr(self.backend, "settings", None), "azure_race", 1) if self.backend.name == "azure" else 1
         job.edit_task = asyncio.create_task(self._edit(job, box, source, prompt))

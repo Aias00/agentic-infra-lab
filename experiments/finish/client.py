@@ -32,8 +32,15 @@ def milliseconds(start):
     return round((time.monotonic() - start) * 1000)
 
 
+class PollingWorker(Worker):
+    """Keep the original polling control even on images that now wait by default."""
+
+    async def _wait_for_edit(self, job_id: str, sandbox_id: str) -> None:
+        pass
+
+
 class WaitingPi(PiRuntime):
-    """Keep Pi's tool call pending locally, outside the gateway's RPC deadline."""
+    """Provide the experimental wait for older images without the worker hook."""
 
     def __init__(self, *args, job, **kwargs):
         super().__init__(*args, **kwargs)
@@ -76,11 +83,13 @@ class DelayedEdit(StubBackend):
 async def trial(conf, relay, context, delay_ms, index, position, arm):
     state = State(conf)
     backend = DelayedEdit(delay_ms)
-    worker = Worker(conf, state, backend, Telemetry(conf), relay)
+    worker_type = PollingWorker if arm == "poll" else Worker
+    worker = worker_type(conf, state, backend, Telemetry(conf), relay)
     job = state.submit(conf.theme("space").instruction, "space", testcard.draw())
     await state.queue.get()
     context["worker"] = worker
-    factory = partial(WaitingPi, job=job) if arm == "wait" else agent.new_runtime
+    legacy_wait = arm == "wait" and not hasattr(worker, "_wait_for_edit")
+    factory = partial(WaitingPi, job=job) if legacy_wait else agent.new_runtime
     started = time.monotonic()
     try:
         with (patch.object(agent, "new_runtime", factory),

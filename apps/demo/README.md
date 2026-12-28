@@ -18,6 +18,8 @@ See [the two demos](../../docs/demo.md) for the UI walkthrough and [implementati
 
 The photo app accepts JPEG, PNG and WebP uploads up to 8 MB. The browser scales photos and re-encodes them before submission. The OpenSandbox stage normalizes the input. With no provider credentials the app uses a labeled local stub. The release workflow does not use the photo backend.
 
+As of 2026-12-16, when Pi asks to run `finish` during an edit, the photo worker waits for that job to write the edited file before sending the MCP request. The wait counts toward the agent timeout and appears in `timings.wait` in milliseconds. If the edit fails, the worker reports the failure without sending `finish`. The sandbox keeps its seven-second check for other harnesses and out-of-order calls.
+
 In the repository root's git-ignored `.env.local`, configure a backend:
 
 | Backend | Settings |

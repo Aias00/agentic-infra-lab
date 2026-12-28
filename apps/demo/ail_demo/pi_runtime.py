@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 import secrets
 import shutil
 import time
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from . import agent, gateway
 from .config import Settings
@@ -26,19 +27,24 @@ class PiRuntime:
             raise ValueError("Pi requires the model relay and a demo MCP endpoint")
         self.settings, self.traceparent, self.path = settings, traceparent, mcp_path
         self.system_prompt = system_prompt
-        if mcp_path == "/release/mcp" and system_prompt:
+        if mcp_path == "/release/mcp" and self.system_prompt:
             self.system_prompt += "\nGive the finding, supporting evidence and next action in at most three short sentences."
         self.proxy, self.session = model_proxy, secrets.token_hex(16)
-        self.process = None
+        self.process: asyncio.subprocess.Process | None = None
         self.start_ms = 0
         self.report = None
-        self.sandbox_id = self.job_id = None
+        self.sandbox_id = self.job_id = ""
+        self.before_finish: Callable[[str, str], Awaitable[None]] | None = None
 
     async def _send(self, message):
+        if self.process is None or self.process.stdin is None:
+            raise RuntimeError("Pi process stopped")
         self.process.stdin.write(json.dumps(message).encode() + b"\n")
         await self.process.stdin.drain()
 
     async def _receive(self):
+        if self.process is None or self.process.stdout is None:
+            raise RuntimeError("Pi process stopped")
         line = await self.process.stdout.readline()
         if not line:
             raise RuntimeError("Pi process stopped")
@@ -92,6 +98,9 @@ class PiRuntime:
         name, args, ident = call["name"], call["args"], call["id"]
         if not self._allowed(name, args):
             raise RuntimeError("Pi tool call outside the job scope")
+        if name == "sandbox_command_run" and args["command"] == "finish" and self.before_finish:
+            # Wait outside the gateway deadline and before the worker starts looking for final.jpg.
+            await self.before_finish(self.job_id, self.sandbox_id)
         on_step({"type": "tool/call", "data": {"name": "mcp__tools__" + name, "callId": ident,
                                                "arguments": json.dumps(args)}})
         result = await gateway.call_tool(self.settings.gateway_url, self.settings.mcp_agent_key, name, args,
@@ -138,6 +147,7 @@ class PiRuntime:
         return reply
 
     async def close(self):
+        self.before_finish = None
         self.proxy.sessions.pop(self.session, None)
         process, self.process = self.process, None
         if process is not None:

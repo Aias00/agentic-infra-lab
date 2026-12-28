@@ -105,3 +105,18 @@ class FixtureTests(unittest.TestCase):
         env = {v["name"]: v.get("value") for v in c["env"]}
         self.assertEqual((env["AIL_IMAGE_BACKEND"], env["AIL_HARNESS"]), ("stub", "pi"))
         self.assertEqual(env["AIL_SANDBOX_IMAGE"], c["image"])
+
+
+class PollingControlTests(unittest.IsolatedAsyncioTestCase):
+    async def test_poll_control_bypasses_only_the_local_wait(self):
+        from experiments.finish.client import PollingWorker, Worker
+
+        job = Job("job", "edit", "space", b"", sandbox_id="box")
+        job.edit_task = asyncio.create_task(asyncio.sleep(0))
+        state = SimpleNamespace(jobs={job.id: job})
+        baseline = PollingWorker(Settings(harness="pi"), state, None, None)
+        candidate = Worker(baseline.settings, state, None, None)
+        await baseline._wait_for_edit(job.id, job.sandbox_id)
+        self.assertNotIn("wait", job.timings)
+        with self.assertRaisesRegex(RuntimeError, "image step failed"):
+            await candidate._wait_for_edit(job.id, job.sandbox_id)

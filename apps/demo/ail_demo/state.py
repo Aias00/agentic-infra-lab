@@ -49,7 +49,7 @@ class Job:
     started: float = 0.0              # monotonic clock, when the job began to run
     prepared: dict | None = None      # what was started ahead of the job, and how long that took
     prompt_added: str | None = None   # what the application added to the agent's prompt
-    edit_task: object | None = field(default=None, repr=False)   # the edit, running beside the agent
+    edit_task: asyncio.Task[None] | None = field(default=None, repr=False)   # the edit, running beside the agent
     edit_error: str | None = None
     finish_called: bool = False       # the last sandbox step was started
     edit_at: int | None = None        # ms into the job at which the image model was started

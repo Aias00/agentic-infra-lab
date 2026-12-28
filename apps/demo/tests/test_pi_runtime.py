@@ -1,16 +1,16 @@
 """Pi's process boundary, tool scope and demo state. No network or local SDK required."""
 import asyncio
+import dataclasses
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from starlette.testclient import TestClient
-
 from ail_demo import agent, gateway, release_console
 from ail_demo.config import Settings
-from ail_demo.pi_runtime import PiRuntime, TOOLS
+from ail_demo.pi_runtime import TOOLS, PiRuntime
 from ail_demo.state import State
+from starlette.testclient import TestClient
 
 
 def runtime(path="/mcp", **kwargs):
@@ -20,9 +20,9 @@ def runtime(path="/mcp", **kwargs):
                              mcp_path=path, system_prompt="instructions /no_think")
 
 
-def test_settings_and_live_consoles(monkeypatch):
+def test_settings_and_live_consoles(monkeypatch, tmp_path):
     monkeypatch.setenv("AIL_HARNESS", "pi")
-    settings = Settings()
+    settings = dataclasses.replace(Settings(), data_dir=tmp_path)
     assert State(settings).snapshot()["harness"] == "pi"
     console = release_console.Console(settings)
     with TestClient(console.app()) as client:
@@ -130,3 +130,199 @@ def test_failed_start_does_not_leak_relay_or_child(monkeypatch):
     assert not pi.proxy.sessions
     process.kill.assert_called_once()
     process.wait.assert_awaited_once()
+
+
+@pytest.mark.parametrize("prepared", [False, True])
+def test_worker_waits_for_sandbox_write_before_finish(monkeypatch, tmp_path, prepared):
+    from ail_demo.worker import Worker
+
+    replies = [
+        {"type": "ready"},
+        {"type": "call", "name": "image_edit_image", "id": "a", "args": {"prompt": "edit"}},
+        {"type": "call", "name": "sandbox_command_run", "id": "b",
+         "args": {"sandbox_id": "box", "command": "finish"}},
+        {"type": "done", "text": "done"},
+    ]
+    if prepared:
+        replies.insert(2, {"type": "done", "text": "early"})
+    mock_process(monkeypatch, replies)
+    pi = runtime(data_dir=tmp_path, max_concurrent_jobs=1)
+    state = State(pi.settings)
+    backend = SimpleNamespace(name="stub", mode="stub", real=False, edit=AsyncMock(return_value=b"edited"))
+    worker = Worker(pi.settings, state, backend, SimpleNamespace(export=AsyncMock()), pi.proxy)
+    job = state.submit("moon", "space", b"photo")
+    job.status, job.sandbox_id = "running", "box"
+    writing, release = asyncio.Event(), asyncio.Event()
+    calls = []
+
+    async def put(path, data):
+        if path == "/work/edited.jpg":
+            writing.set()
+            await release.wait()
+
+    box = SimpleNamespace(get=AsyncMock(return_value=b"normalized"), put=put)
+    worker.sandboxes[job.id] = box
+
+    async def rpc(url, key, name, args, **kwargs):
+        if name == "image_edit_image":
+            return {"structuredContent": await worker.edit_image(**args)}
+        calls.append((args["command"], job.edited))
+        return {"content": []}
+
+    monkeypatch.setattr(gateway, "call_tool", rpc)
+    monkeypatch.setattr(agent, "new_runtime", lambda *a, **kw: pi)
+
+    async def check():
+        warm = await pi.start() if prepared else None
+        running = asyncio.create_task(worker._agent(job, box, warm))
+        try:
+            await asyncio.wait_for(writing.wait(), 2)
+            assert not calls and not job.finish_called
+            release.set()
+            assert await asyncio.wait_for(running, 2) is pi
+            assert calls == [("finish", True)]
+            assert job.finish_called and job.timings["wait"] >= 0
+            backend.edit.assert_awaited_once()
+        finally:
+            release.set()
+            await asyncio.gather(running, return_exceptions=True)
+            await pi.close()
+
+    asyncio.run(check())
+
+
+def test_finish_wait_is_scoped_and_cancellable(monkeypatch, tmp_path):
+    from ail_demo.worker import Worker
+
+    pi = runtime(data_dir=tmp_path, max_concurrent_jobs=2)
+    state = State(pi.settings)
+    worker = Worker(pi.settings, state, None, None, pi.proxy)
+    job = state.submit("moon", "space", b"photo")
+    other = state.submit("moon", "space", b"other")
+    job.sandbox_id, other.sandbox_id = "box", "other"
+    pi.job_id, pi.sandbox_id = job.id, "box"
+    pi.before_finish = worker._wait_for_edit
+    pi._send = AsyncMock()
+    rpc = AsyncMock(return_value={"content": []})
+    monkeypatch.setattr(gateway, "call_tool", rpc)
+    step = Mock()
+
+    def command(name="finish", box="box"):
+        return pi._call({"name": "sandbox_command_run", "id": "call",
+                         "args": {"command": name, "sandbox_id": box}}, step)
+
+    async def check():
+        await command("normalize")
+        await command()  # No edit started: the sandbox can still report an ordering error.
+        assert rpc.await_count == 2
+        rpc.reset_mock()
+        step.reset_mock()
+        job.edit_task = asyncio.create_task(asyncio.Event().wait())
+        try:
+            with pytest.raises(RuntimeError, match="outside the job scope"):
+                await command(box="other")
+            pi.job_id = other.id
+            with pytest.raises(RuntimeError, match="another job"):
+                await command()
+            pi.job_id = job.id
+            waiting = asyncio.create_task(command())
+            await asyncio.sleep(0)
+            waiting.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+            assert not job.edit_task.done()
+            rpc.assert_not_called()
+            step.assert_not_called()
+        finally:
+            job.edit_task.cancel()
+            await asyncio.gather(job.edit_task, return_exceptions=True)
+            await pi.close()
+        assert pi.before_finish is None
+
+    asyncio.run(check())
+
+
+def test_edit_failure_does_not_send_finish_or_retry(monkeypatch, tmp_path):
+    from ail_demo.worker import Worker
+
+    mock_process(monkeypatch, [
+        {"type": "ready"},
+        {"type": "call", "name": "image_edit_image", "id": "a", "args": {"prompt": "edit"}},
+        {"type": "call", "name": "sandbox_command_run", "id": "b",
+         "args": {"sandbox_id": "box", "command": "finish"}},
+    ])
+    pi = runtime(data_dir=tmp_path)
+    state = State(pi.settings)
+    worker = Worker(pi.settings, state, None, None, pi.proxy)
+    job = state.submit("moon", "space", b"photo")
+    job.sandbox_id = "box"
+
+    async def fail(*args, **kwargs):
+        job.edit_error = "image unavailable"
+        job.edit_task = asyncio.create_task(asyncio.sleep(0))
+        return {"content": []}
+
+    gateway.call_tool.side_effect = fail
+
+    async def check():
+        await pi.start()
+        try:
+            with pytest.raises(RuntimeError, match="image unavailable"):
+                await worker._agent(job, None, pi)
+            assert job.attempts == 1 and not job.finish_called
+            gateway.call_tool.assert_awaited_once()
+        finally:
+            await pi.close()
+
+    asyncio.run(check())
+
+
+def test_cancelling_pi_agent_does_not_leave_a_pending_finish(monkeypatch, tmp_path):
+    from ail_demo.worker import Worker
+
+    mock_process(monkeypatch, [
+        {"type": "ready"},
+        {"type": "call", "name": "image_edit_image", "id": "a", "args": {"prompt": "edit"}},
+        {"type": "call", "name": "sandbox_command_run", "id": "b",
+         "args": {"sandbox_id": "box", "command": "finish"}},
+        {"type": "done", "text": "done"},
+    ])
+    pi = runtime(data_dir=tmp_path)
+    state = State(pi.settings)
+    worker = Worker(pi.settings, state, None, None, pi.proxy)
+    job = state.submit("moon", "space", b"photo")
+    job.sandbox_id = "box"
+    waiting, release = asyncio.Event(), asyncio.Event()
+
+    async def edit(*args, **kwargs):
+        job.edit_task = asyncio.create_task(release.wait())
+        return {"content": []}
+
+    gateway.call_tool.side_effect = edit
+    wait_for_edit = worker._wait_for_edit
+
+    async def observe_wait(*args):
+        waiting.set()
+        await wait_for_edit(*args)
+
+    worker._wait_for_edit = observe_wait
+
+    async def check():
+        await pi.start()
+        agent_task = asyncio.create_task(worker._agent(job, None, pi))
+        try:
+            await asyncio.wait_for(waiting.wait(), 2)
+            agent_task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await agent_task
+            assert not job.edit_task.done()
+            assert pi.report is None
+            job.edited = True
+            release.set()
+            await job.edit_task
+            gateway.call_tool.assert_awaited_once()
+        finally:
+            release.set()
+            await pi.close()
+
+    asyncio.run(check())
