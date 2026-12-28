@@ -46,6 +46,7 @@ Apple M4 Pro、Colima 6 核 / 12 GiB、Kind 集群（Kubernetes v1.34.3）。同
 在仓库根目录创建独立检出并校验输入，即可查看当时的完整配置。以下命令不会运行实验。
 
 ```sh
+git fetch origin refs/pull/30/head
 git worktree add --detach .out/sandbox-amd64 af340bc2c93c21e66494c6c588d647bf5a654264
 git -C .out/sandbox-amd64 apply "$PWD/experiments/sandbox/records/amd64-20261224/amd64.patch"
 (cd .out/sandbox-amd64 && sha256sum -c ../../experiments/sandbox/records/amd64-20261224/inputs.sha256)
@@ -95,7 +96,7 @@ KIND_CLUSTER=my-lab experiments/sandbox/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/sandbox/run.sh
 ```
 
-输出写入 `.out/sandbox-run.*`。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
+输出写入 `.out/sandbox-run.*`。退出时，脚本先停止本轮客户端，仅删除 `ail.owner` 与本轮标识相同的 BatchSandbox，确认对应 Pod 消失后再清理其余临时资源。服务端可能在客户端退出后才完成创建请求。即使第一次查询为空，脚本也会在 60 秒内持续检查并清理，最多轮询 90 秒。若查询失败或超时，脚本以非零状态退出，保留其余临时资源供检查。操作者需要在 `opensandbox` 中列出和删除 BatchSandbox、列出 Pod 的权限。
 
 若强制终止导致退出清理未执行，先切回同一个 Kind 上下文，将 `run` 设为脚本打印的 `ail.run=` 后面的完整值。只停止本轮客户端，核对归属后再删除工作负载。
 
@@ -106,4 +107,4 @@ kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owne
 kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
 ```
 
-确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。
+停止客户端后，在至少 60 秒内每隔几秒重复上述按归属查询和删除的步骤。确认最后一次查询成功且结果为空，再按 `ail.run=$run` 清理剩余实验资源。

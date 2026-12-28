@@ -42,6 +42,7 @@ The exact [AMD64 patch](../experiments/sandbox/records/amd64-20261224/amd64.patc
 To inspect the exact historical configuration, create a separate checkout from the repository root and verify its inputs. These commands do not run the experiment.
 
 ```sh
+git fetch origin refs/pull/30/head
 git worktree add --detach .out/sandbox-amd64 af340bc2c93c21e66494c6c588d647bf5a654264
 git -C .out/sandbox-amd64 apply "$PWD/experiments/sandbox/records/amd64-20261224/amd64.patch"
 (cd .out/sandbox-amd64 && sha256sum -c ../../experiments/sandbox/records/amd64-20261224/inputs.sha256)
@@ -91,7 +92,7 @@ KIND_CLUSTER=my-lab experiments/sandbox/run.sh --smoke
 KIND_CLUSTER=my-lab experiments/sandbox/run.sh
 ```
 
-Results go to `.out/sandbox-run.*`. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
+Results go to `.out/sandbox-run.*`. On exit, the runner stops its client, deletes only BatchSandboxes matching the run's `ail.owner` and waits for their Pods to disappear before removing the rest of the fixture. An in-flight create can finish after the client exits. Even if the first list is empty, the runner keeps checking and deleting matching workloads for 60 seconds. It stops polling at 90 seconds. A failed query or timeout leaves the remaining fixture in place and the runner exits with an error. The operator needs permission to list and delete BatchSandboxes and list Pods in `opensandbox`.
 
 If forced termination bypasses the exit handler, select the same Kind context and set `run` to the exact value printed after `ail.run=`. Stop only the matching client and inspect the owner selector before deleting workloads.
 
@@ -102,4 +103,4 @@ kubectl -n opensandbox delete batchsandboxes.sandbox.opensandbox.io -l "ail.owne
 kubectl -n opensandbox get batchsandboxes.sandbox.opensandbox.io,pods -l "ail.owner=${run:?}"
 ```
 
-Only after the final query succeeds and returns no objects, clean up the remaining fixture selected by `ail.run=$run`.
+Repeat the owner-scoped queries and deletion every few seconds for at least 60 seconds after stopping the client. Clean up the remaining `ail.run=$run` fixture only when the final query succeeds and returns no objects.
